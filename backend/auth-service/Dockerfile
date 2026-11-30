@@ -6,7 +6,7 @@
 # el CI del backend.
 
 # ---- Compilación -----------------------------------------------------------
-FROM eclipse-temurin:25-jdk-alpine AS compilacion
+FROM eclipse-temurin:25.0.5.1_2-jdk-alpine-3.24@sha256:22edbb1021420ae6e248519d1af07577742314d67d4c60fcbb2e285b7e47fa78 AS compilacion
 RUN adduser -D -u 10001 compilador && mkdir /app && chown compilador /app
 USER compilador
 WORKDIR /app
@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/home/compilador/.m2,uid=10001 \
   && java -Djarmode=tools -jar app.jar extract --layers --destination extraido
 
 # ---- Ejecución ---------------------------------------------------------------
-FROM eclipse-temurin:25-jre-alpine
+FROM eclipse-temurin:25.0.5.1_2-jre-alpine-3.24@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
 WORKDIR /app
 # Una capa por tipo: al cambiar solo el código no se vuelven a subir las librerías.
 COPY --from=compilacion /app/extraido/dependencies/ ./

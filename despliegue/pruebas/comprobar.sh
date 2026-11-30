@@ -52,8 +52,11 @@ echo "$salud"
 grep -q '"status":"UP"' <<<"$salud" || fallo "/api/salud no dice UP"
 if grep -qE '"(components|details)"' <<<"$salud"; then fallo "/api/salud da detalles"; fi
 # Sin sesión, Spring Security responde 401: la petición ha llegado al servicio.
-espera 401 /api/no-existe
-espera 401 /cms/auth
+# Con «Accept: application/json» no intenta abrir sesión; las tablas de sesión
+# llegan con las migraciones de Flyway (DEV-13).
+json=(-H 'Accept: application/json')
+espera 401 /api/no-existe "${json[@]}"
+espera 401 /cms/auth "${json[@]}"
 # /actuator no se publica: responde la web, que no lo tiene.
 espera 404 /actuator
 espera 404 /actuator/health

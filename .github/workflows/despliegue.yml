@@ -33,30 +33,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # TEMPORAL: resuelve versiones exactas y huellas para fijarlas.
-      - name: Versiones de las imágenes base
-        run: |
-          huella() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null || echo "no existe"; }
-          ver() { echo; echo "== $1  $(huella "$1")"; docker run --rm --entrypoint sh "$1" -c "$2" 2>&1; }
-          ver node:24-bookworm-slim 'node -v; npm -v'
-          ver caddy:2-alpine 'caddy version; grep VERSION_ID /etc/os-release'
-          ver postgres:18 'postgres --version; id postgres; ls -ld /var/lib/postgresql; grep VERSION_CODENAME /etc/os-release'
-          ver eclipse-temurin:25-jdk-alpine 'echo $JAVA_VERSION; grep VERSION_ID /etc/os-release'
-          ver eclipse-temurin:25-jre-alpine 'echo $JAVA_VERSION; grep VERSION_ID /etc/os-release'
-          n=$(docker run --rm --entrypoint node node:24-bookworm-slim -v | tr -d v)
-          c=$(docker run --rm caddy:2-alpine caddy version | cut -d' ' -f1 | tr -d v)
-          p=$(docker run --rm --entrypoint postgres postgres:18 --version | grep -oE '18\.[0-9]+' | head -1)
-          j=$(docker run --rm --entrypoint sh eclipse-temurin:25-jdk-alpine -c 'echo $JAVA_VERSION' | sed 's/^jdk-//; s/+/_/; s/-LTS$//')
-          a=$(docker run --rm --entrypoint sh eclipse-temurin:25-jdk-alpine -c '. /etc/os-release; echo ${VERSION_ID%.*}')
-          echo
-          for t in node:$n-bookworm-slim caddy:$c-alpine postgres:$p-trixie eclipse-temurin:$j-jdk-alpine-$a eclipse-temurin:$j-jre-alpine-$a; do
-            echo "EXACTA $t $(huella "$t")"
-          done
-          echo
-          curl -sSfL https://unpkg.com/@sveltia/cms@0.233.0/dist/sveltia-cms.js -o "$RUNNER_TEMP/sveltia.js"
-          grep -ohE 'https://[A-Za-z0-9.*_-]+' "$RUNNER_TEMP/sveltia.js" | sort | uniq -c
-          grep -ohE 'https://(unpkg\.com|cdn\.jsdelivr\.net|fonts\.[a-z]+\.com|esm\.sh)[^"'"'"'` )]*' "$RUNNER_TEMP/sveltia.js" | sort -u
-
       # Igual que en el README, con una contraseña de usar y tirar.
       - name: Preparar .env, carpetas y secreto
         run: |

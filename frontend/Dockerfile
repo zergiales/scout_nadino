@@ -3,7 +3,7 @@
 # la huella: ver despliegue/README.md.
 
 # ---- Compilación -----------------------------------------------------------
-FROM node:24-bookworm-slim AS compilacion
+FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS compilacion
 WORKDIR /app
 RUN chown node:node /app
 USER node
@@ -13,7 +13,7 @@ COPY --chown=node:node . .
 RUN npm run build && node docker/generar-csp.mjs dist/analog/public > csp.caddy
 
 # ---- Servidor de ficheros --------------------------------------------------
-FROM caddy:2-alpine
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # El binario oficial trae una capacidad para abrir puertos bajos y, con
 # «cap_drop: ALL», Linux se niega a ejecutarlo. Copiarlo la quita; aquí se
 # escucha en el 8080 y no hace falta.
