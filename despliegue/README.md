@@ -1,0 +1,108 @@
+# Puesta en marcha en Debian
+
+Decisiones y motivos: [ADR-0005](../docs/adr/0005-despliegue.md) (propuesto, en la [PR #17](https://github.com/zergiales/scout_nadino/pull/17)).
+
+> **No abras los puertos del router hasta cumplir todo el punto 10 del ADR-0005** y tener la aprobación de Sergio. Estos pasos se han probado en el CI (Ubuntu), **no en un servidor Debian**.
+
+## Qué hay aquí
+
+| Fichero | Para qué |
+|---|---|
+| `compose.prod.yaml` | Producción: `caddy`, `web`, `auth-service` y `postgres` |
+| `Caddyfile` | Entrada: HTTPS, reparto de rutas y cabeceras |
+| `.env.example` | Dominio, imágenes y carpetas. Sin secretos |
+| `compose.build.yaml` | Construye las imágenes desde el repositorio |
+| `pruebas/` | Comprobaciones del workflow «Imágenes y Compose» |
+
+El `compose.yaml` de `backend/auth-service/` es solo para desarrollar.
+
+## 1. Preparar el servidor
+
+Instala Docker Engine con el complemento Compose siguiendo la [guía oficial para Debian](https://docs.docker.com/engine/install/debian/) (hace falta Engine 25 o posterior) y comprueba que arranca solo: `sudo systemctl enable docker`.
+
+Copia a `/srv/nadino/app` estos tres ficheros: `compose.prod.yaml`, `Caddyfile` y `.env.example`.
+
+## 2. Carpetas y secreto
+
+```bash
+sudo install -d -m 700 /srv/nadino/secretos
+sudo install -d -m 700 -o 10001 -g 10001 /srv/nadino/caddy
+openssl rand -hex 32 | sudo tee /srv/nadino/secretos/clave_postgres > /dev/null
+sudo chown root:10100 /srv/nadino/secretos/clave_postgres
+sudo chmod 440 /srv/nadino/secretos/clave_postgres
+```
+
+- `10001` es el usuario de `caddy`, `web` y `auth-service` dentro de los contenedores; `postgres` usa el `999`. El grupo `10100` solo sirve para que los dos que necesitan la contraseña puedan leer el fichero. No hace falta crearlos en Debian.
+- Guarda una copia de la contraseña en el gestor de contraseñas.
+- PostgreSQL **solo lee ese fichero la primera vez**. Para cambiarla después hay que cambiarla también dentro de la base de datos (`ALTER USER nadino PASSWORD …`).
+
+## 3. Imágenes
+
+Todavía no se publican en `ghcr.io`, y el servidor no compila (ADR-0005). Para probar, constrúyelas en otro equipo con el repositorio y pásalas al servidor:
+
+```bash
+cd despliegue
+cp .env.example .env
+docker compose -f compose.prod.yaml -f compose.build.yaml build
+docker save nadino-web:local nadino-auth:local | ssh usuario@servidor 'sudo docker load'
+```
+
+## 4. Arrancar
+
+En el servidor:
+
+```bash
+cd /srv/nadino/app
+cp .env.example .env      # y revísalo
+sudo docker compose -f compose.prod.yaml up -d --wait
+sudo docker compose -f compose.prod.yaml ps
+```
+
+Todos tienen que salir `healthy`. Con `DOMINIO=localhost`, desde el propio servidor:
+
+```bash
+curl -k https://localhost/             # la web
+curl -k https://localhost/api/salud    # {…"status":"UP"}
+```
+
+`-k` es porque el certificado de `localhost` es propio. Desde otro equipo no sirve: se entra por el nombre puesto en `DOMINIO`.
+
+**Con el dominio real:** el DNS debe apuntar a casa y los puertos 80 y 443 llegar al servidor. Cambia `DOMINIO` y repite `up -d --wait`; Caddy pide el certificado solo. Los certificados quedan en `/srv/nadino/caddy`: no la borres.
+
+## Día a día
+
+Todos los comandos, desde `/srv/nadino/app` y con `sudo docker compose -f compose.prod.yaml …`:
+
+| Tarea | Orden |
+|---|---|
+| Estado | `ps` |
+| Registros | `logs --tail 100 auth-service` |
+| Parar | `down` (**nunca `down -v`: borra la base de datos**) |
+| Tras cambiar el `Caddyfile` | `up -d --force-recreate caddy` |
+| Actualizar o volver atrás la web o el servicio | cambiar la imagen en `.env` y `up -d --wait` |
+
+Los contenedores vuelven solos tras reiniciar el servidor.
+
+**Si cae el backend**, la web sigue respondiendo y `/api/salud` devuelve 502 (servicio parado) o 503 (sin base de datos). Docker marca un contenedor como `unhealthy`, pero **no lo reinicia**; solo reinicia los que se cierran. El aviso desde fuera de casa está por decidir.
+
+## Actualizar las imágenes base
+
+Van fijadas con etiqueta y huella en los dos `Dockerfile` y en `compose.prod.yaml`. Cada mes, mira la versión nueva y su huella, cambia las dos a la vez y abre una PR: el workflow la comprueba.
+
+```bash
+docker buildx imagetools inspect caddy:2.11.9-alpine --format '{{.Manifest.Digest}}'
+```
+
+Pasar PostgreSQL a otra versión mayor (19) necesita volcar y restaurar los datos: no basta con cambiar la etiqueta.
+
+## Pendiente
+
+- Publicar las imágenes y actualizar `web` sola.
+- Copias de seguridad cifradas y restauración probada. **Hoy no hay ninguna.**
+- Límite de intentos en `/api/acceso` y `/api/preinscripcion`: lo pone `auth-service`, que aún no tiene esas rutas.
+- Secretos de la GitHub App, SMTP y DNS dinámico: se añadirán igual que `clave_postgres` cuando se usen.
+- Mientras `auth-service` no configure su seguridad, Spring escribe en el registro una contraseña generada al arrancar. Hay que quitarlo antes de exponer el servidor.
+- Hasta que estén las migraciones de Flyway (DEV-13), una petición a `/api` o `/cms` que intente abrir sesión responde 500.
+- `/eventos/joti-2026` sale en blanco con el código actual de `Develop`; lo arregla la [PR #9](https://github.com/zergiales/scout_nadino/pull/9). El workflow solo avisa.
+- Probar el backoffice publicando de verdad con la política de seguridad de contenido puesta.
+- Plan B sin abrir puertos (Tailscale Funnel): no está preparado.
