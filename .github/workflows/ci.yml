@@ -72,6 +72,12 @@ jobs:
         if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
         run: '"$RUNNER_TEMP/a11y/node_modules/.bin/lhci" autorun --config=ci/lighthouserc.cjs'
 
+      - name: Notas de Lighthouse
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: >-
+          node -e "for (const r of require('./lighthouse-informes/manifest.json'))
+          console.log(Math.round(r.summary.accessibility * 100), new URL(r.url).pathname)"
+
       - name: Guardar los informes de Lighthouse
         if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
