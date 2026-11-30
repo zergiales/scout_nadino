@@ -1,0 +1,109 @@
+# Comprobaciones del frontend (tarea 0.7). Se ejecutan en cada PR y en cada push
+# a main y Develop: el CMS publica directamente en main (ADR-0003), así que es la
+# única forma de enterarse de que un cambio del backoffice rompe la web.
+#
+# Sin secretos. Las acciones van fijadas por commit (la versión, en el
+# comentario) y las herramientas de accesibilidad, a una versión exacta.
+name: CI
+
+on:
+  pull_request:
+    branches: [main, Develop]
+  push:
+    branches: [main, Develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # En una PR solo interesa el último commit; en main y Develop, no se corta nada.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    name: Tests, build y accesibilidad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm test -- --run
+
+      # Aunque fallen los tests, se compila: así se sabe si además se rompe el build.
+      - name: Build
+        id: build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+      # Fuera de package.json a propósito: solo las usa el CI.
+      - name: Instalar herramientas de accesibilidad
+        id: herramientas
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          npm install --prefix "$RUNNER_TEMP/a11y" --no-audit --no-fund
+          axe-core@4.11.4 puppeteer-core@24.43.1 @lhci/cli@0.15.1
+
+      - name: axe (sin ninguna infracción)
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: |
+          npm run preview -- --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:4173/ \
+            || { cat "$RUNNER_TEMP/preview.log"; exit 1; }
+          HERRAMIENTAS="$RUNNER_TEMP/a11y" node ci/axe.mjs http://localhost:4173
+
+      - name: Lighthouse (accesibilidad ≥ 95)
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/a11y/node_modules/.bin/lhci" autorun --config=ci/lighthouserc.cjs'
+
+      - name: Guardar los informes de Lighthouse
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lighthouse
+          path: frontend/lighthouse-informes/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # GitHub solo manda el correo de fallo a quien hizo el push, que desde el CMS
+  # es la persona que edita. Una issue avisa además a quien mantiene la web.
+  avisar:
+    name: Avisar de que main está roto
+    needs: frontend
+    if: ${{ failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir una issue, o comentar en la que ya esté abierta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITULO: 'CI: main no pasa las comprobaciones'
+          EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cuerpo="El commit $GITHUB_SHA de main no pasa las comprobaciones (puede venir del backoffice). Detalle: $EJECUCION"
+          numero=$(gh issue list --state open --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"$TITULO\")][0].number // empty")
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "$cuerpo"
+          else
+            gh issue create --title "$TITULO" --body "$cuerpo"
+          fi
