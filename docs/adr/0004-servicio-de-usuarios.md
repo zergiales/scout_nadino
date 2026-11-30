@@ -193,7 +193,7 @@ El proyecto Sveltia ofrece ahora [un servicio que hace casi lo mismo que este AD
 
 ### Alojamiento
 
-**Sigue abierto.** PostgreSQL en local con Docker vale solo para desarrollar. El alojamiento de `auth-service` y de PostgreSQL se decidirá a partir del ADR de despliegue que está en redacción.
+**Sigue abierto.** PostgreSQL en local con Docker vale solo para desarrollar. El alojamiento de `auth-service` y de PostgreSQL se decidirá a partir de la propuesta de despliegue ([PR #10](https://github.com/zergiales/scout_nadino/pull/10)), que todavía no está aceptada.
 
 ## Qué se aprueba
 

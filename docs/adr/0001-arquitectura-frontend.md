@@ -102,7 +102,12 @@ La decisión 4 decía «Cloudflare Pages o Netlify». Se cierra: **la web públi
 | Preview por rama sin montar nada | [Cada rama que no es la de producción genera una preview](https://developers.cloudflare.com/pages/get-started/git-integration/); sirve repositorios privados y de organización |
 | La preinscripción cabe en el mismo proveedor | Pages Functions ([ADR-0002](0002-destino-de-las-preinscripciones.md)) |
 
-**Pages y no Workers con ficheros estáticos.** Workers [tiene más funciones](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/), pero solo admite dominios cuyo DNS gestione Cloudflare. Pages admite además un [subdominio con DNS externo](https://developers.cloudflare.com/pages/configuration/custom-domains/), así que no cierra esa puerta, y trae las previews conectadas a Git. No se ha encontrado ningún anuncio de retirada de Pages; si lo hubiera, la web son ficheros estáticos y se puede mover.
+**Pages y no Workers con ficheros estáticos.** Cloudflare [recomienda Workers para los sitios estáticos nuevos](https://developers.cloudflare.com/pages/), donde servir estáticos [también es gratis e ilimitado](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); la página no anuncia la retirada de Pages. Aun así se elige Pages:
+
+- Workers [solo admite dominios cuyo DNS gestione Cloudflare](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/). Pages admite además un [subdominio con DNS externo](https://developers.cloudflare.com/pages/configuration/custom-domains/), y hoy no se sabe si el DNS del dominio se podrá mover.
+- Las previews por rama vienen con la integración con Git, y los demás ADR ya cuentan con Pages. El equivalente en Workers **no se ha comprobado**.
+
+El riesgo es empezar en el producto que ya no se recomienda. Se acepta porque la web son ficheros estáticos y se puede mover. **A revisar antes de la tarea 0.8:** si el DNS ya puede estar en Cloudflare, cambiar entonces a Workers cuesta menos que hacerlo después.
 
 **Configuración que debe cumplir el despliegue (tarea 0.8):**
 
