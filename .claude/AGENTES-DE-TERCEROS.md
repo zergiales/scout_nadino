@@ -8,6 +8,8 @@ Cambios en `code-reviewer.md`: sin las herramientas `Write` y `Edit`, y con la s
 `prompt-engineer.md` está sin cambios.
 `deployment-engineer.md` conserva sus herramientas y añade la sección final «Reglas de este proyecto».
 
+`agents/qa.md` y `agents/revisor-integracion.md` son propios del proyecto.
+
 ## Licencia del original
 
 ```
