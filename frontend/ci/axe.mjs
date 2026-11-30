@@ -1,6 +1,7 @@
 /*
-  Pasa axe por todas las páginas del build, en los dos temas, y falla con
-  cualquier infracción. Solo para el CI (ver .github/workflows/ci.yml):
+  Pasa axe por todas las páginas del build, en los dos temas y con los
+  <details> abiertos, y falla con cualquier infracción. Solo para el CI
+  (ver .github/workflows/ci.yml):
 
     HERRAMIENTAS=<carpeta con axe-core y puppeteer-core> node ci/axe.mjs <url>
 */
@@ -64,11 +65,30 @@ try {
         await pagina.close();
         continue;
       }
+      // axe no mira lo que está plegado: se abren todos los <details> y se
+      // espera a que acaben sus transiciones, para medir el estado final.
+      const desplegables = await pagina.evaluate(async () => {
+        const todos = [...document.querySelectorAll('details')];
+        for (const d of todos) d.open = true;
+        // Solo las transiciones: una animación sin fin no terminaría nunca.
+        const enCurso = document.getAnimations().filter((a) => a instanceof CSSTransition);
+        await Promise.all(enCurso.map((a) => a.finished.catch(() => {})));
+        return { total: todos.length, abiertos: todos.filter((d) => d.open).length };
+      });
       await pagina.addScriptTag({ content: axe.source });
       const { violations } = await pagina.evaluate(() => window.axe.run(document));
       await pagina.close();
 
-      console.log(`${violations.length ? 'FALLA' : 'bien '}  ${tema}  ${ruta}`);
+      // Si alguno se ha vuelto a cerrar, su contenido se ha quedado sin analizar.
+      const cerrados = desplegables.total - desplegables.abiertos;
+      const nota = desplegables.total
+        ? `  (<details> abiertos: ${desplegables.abiertos} de ${desplegables.total})`
+        : '';
+      console.log(`${violations.length || cerrados ? 'FALLA' : 'bien '}  ${tema}  ${ruta}${nota}`);
+      if (cerrados) {
+        infracciones++;
+        console.log(`  - ${cerrados} <details> no se han quedado abiertos: sin analizar.`);
+      }
       for (const v of violations) {
         infracciones++;
         console.log(`  - ${v.id} (${v.impact}): ${v.help}\n    ${v.helpUrl}`);
