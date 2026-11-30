@@ -16,8 +16,10 @@ import { SeccionesService } from './secciones.service';
   los mismos .md con las mismas librerías que usa Analog (front-matter para
   la cabecera, marked para el cuerpo) y en el mismo formato de salida.
 
-  Puede no haber ninguna noticia publicada, así que se añade una que solo
-  existe en memoria, para probar el servicio sin depender del contenido.
+  Puede no haber ninguna noticia, así que se añaden dos que solo existen en
+  memoria, para probar el orden y la carga del texto sin depender del
+  contenido. La más antigua se entrega primero: el servicio tiene que
+  reordenarlas.
 */
 vi.mock('@analogjs/content', async () => {
   const frontMatter = (await import('front-matter')).default;
@@ -36,6 +38,13 @@ vi.mock('@analogjs/content', async () => {
       '---',
       '',
       'Texto con **negrita**.',
+    ].join('\n'),
+    '/src/content/noticias/2000-01-02-noticia-de-test.md': [
+      '---',
+      "titulo: 'Otra noticia de test'",
+      "fecha: '2000-01-02'",
+      "resumen: 'Solo existe en este test.'",
+      '---',
     ].join('\n'),
   };
   const lista = Object.entries(ficheros).map(([filename, bruto]) => ({
@@ -93,7 +102,9 @@ describe('Servicios de contenido', () => {
   it('NoticiasService: de la más reciente a la más antigua, con fecha y resumen', () => {
     const noticias = TestBed.inject(NoticiasService).todas();
 
-    expect(noticias.length).toBeGreaterThan(0);
+    // Solo las dos de memoria: puede haber además noticias reales.
+    const deTest = noticias.map((n) => n.slug).filter((s) => s.endsWith('-noticia-de-test'));
+    expect(deTest).toEqual(['2000-01-02-noticia-de-test', '2000-01-01-noticia-de-test']);
     const fechas = noticias.map((n) => n.fecha);
     expect(fechas).toEqual([...fechas].sort().reverse());
     for (const noticia of noticias) {
