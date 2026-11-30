@@ -27,13 +27,19 @@ try {
     for (const ruta of paginas) {
       const pagina = await navegador.newPage();
       const errores = [];
-      pagina.on('pageerror', (e) => errores.push(e.message));
-      pagina.on('console', (m) => m.type() === 'error' && errores.push(m.text()));
+      pagina.on('pageerror', (e) => errores.push(`excepción: ${e.message}`));
+      pagina.on('console', (m) => errores.push(`consola (${m.type()}): ${m.text()}`));
+      pagina.on('requestfailed', (p) => errores.push(`petición fallida: ${p.url()}`));
+      pagina.on('response', (r) => r.status() >= 400 && errores.push(`${r.status()}: ${r.url()}`));
       // Sin animaciones: a medio aparecer, el contraste se mediría mal.
       await pagina.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
       // El script en línea de index.html lee esta clave antes de pintar.
       await pagina.evaluateOnNewDocument((t) => localStorage.setItem('tema', t), tema);
-      await pagina.goto(new URL(ruta, base).href, { waitUntil: 'networkidle0', timeout: 60_000 });
+      const respuesta = await pagina.goto(new URL(ruta, base).href, {
+        waitUntil: 'networkidle0',
+        timeout: 60_000,
+      });
+      const servido = await respuesta.text();
       // Si Angular deja la página sin título, es un fallo: se informa y se
       // sigue con las demás.
       const conTitulo = await pagina
@@ -41,9 +47,20 @@ try {
         .then(() => true, () => false);
       if (!conTitulo) {
         infracciones++;
-        const html = await pagina.$eval('body', (b) => b.innerHTML);
+        const principal = await pagina
+          .$eval('main', (m) => m.outerHTML)
+          .catch(() => '(no hay <main>)');
         console.log(`FALLA  ${tema}  ${ruta}\n  - No hay <h1> dentro de <main> en el navegador.`);
-        console.log([...errores, html.slice(0, 3000)].map((l) => `    ${l}`).join('\n'));
+        console.log(
+          [
+            `URL final: ${pagina.url()}`,
+            `<h1> en el HTML servido: ${servido.includes('<h1') ? 'sí' : 'no'}`,
+            ...errores,
+            principal.slice(0, 4000),
+          ]
+            .map((l) => `    ${l}`)
+            .join('\n'),
+        );
         await pagina.close();
         continue;
       }
