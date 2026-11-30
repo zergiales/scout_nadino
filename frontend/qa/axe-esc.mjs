@@ -14,6 +14,8 @@ for (const e of 'ABDEJL') {
   for (const ruta of ['/', '/conocenos/', '/contacto/', '/preinscripcion/', '/eventos/joti-2026/', '/legal/privacidad/']) {
     const p = await nav.newPage();
     const errores = [];
+    await p.setRequestInterception(true);
+    p.on('request', (q) => (new URL(q.url()).hostname === 'localhost' ? q.continue() : q.abort()));
     p.on('pageerror', (x) => errores.push(x.message));
     await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await p.goto(`http://localhost:${puerto}${ruta}`, { waitUntil: 'networkidle0' });

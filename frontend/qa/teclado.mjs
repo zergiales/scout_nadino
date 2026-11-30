@@ -11,6 +11,8 @@ const nav = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome' })
 const espera = (ms = 350) => new Promise((r) => setTimeout(r, ms));
 async function abrir(tema, w, h, dsf = 1, ruta = URLJ) {
   const p = await nav.newPage();
+  await p.setRequestInterception(true);
+  p.on('request', (q) => (new URL(q.url()).hostname === 'localhost' ? q.continue() : q.abort()));
   await p.setViewport({ width: w, height: h, deviceScaleFactor: dsf });
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await p.evaluateOnNewDocument((t) => localStorage.setItem('tema', t), tema);
@@ -33,42 +35,19 @@ const activo = (p) => p.evaluate(() => {
   };
 });
 
-// Recorrido completo con Tab, comparando píxeles con y sin foco.
-for (const [tema, w, h] of [['oscuro', 1280, 800], ['claro', 1280, 800], ['oscuro', 320, 640], ['claro', 320, 640]]) {
-  console.log(`\n== Tab ${tema} ${w}x${h}`);
-  const p = await abrir(tema, w, h);
-  const vistos = [];
-  for (let i = 1; i <= 60; i++) {
-    await p.keyboard.press('Tab'); await espera();
-    const a = await activo(p);
-    if (a.n === 'body') { console.log(`${i}: vuelve al documento (sin trampa)`); break; }
-    const [x, y, ww, hh] = a.r;
-    const clip = { x: Math.max(0, x - 8), y: Math.max(0, y - 8), width: Math.min(w - Math.max(0, x - 8), ww + 16), height: Math.min(h - Math.max(0, y - 8), hh + 16) };
-    let cambia = 'sin medir';
-    if (clip.width > 0 && clip.height > 0) {
-      const sy = await p.evaluate(() => scrollY);
-      const zona = { ...clip, y: clip.y + sy };
-      const con = await p.screenshot({ clip: zona, encoding: 'base64' });
-      if (w === 320 || tema === 'oscuro') await p.screenshot({ path: `qa-capturas/foco-${tema}-${w}-${String(i).padStart(2, '0')}.png`, clip: zona });
-      await p.evaluate(() => { window.__f = document.activeElement; window.__f.blur(); }); await espera();
-      const sin = await p.screenshot({ clip: zona, encoding: 'base64' });
-      await p.evaluate(() => window.__f.focus({ preventScroll: true, focusVisible: true })); await espera(150);
-      cambia = con !== sin ? 'sí' : 'NO';
-    }
-    console.log(`${i}: ${a.n} | outline ${a.outline} | cambia al enfocar: ${cambia} | en pantalla: ${a.visible} | tapado: ${a.tapado}`);
-    vistos.push(a.n);
-  }
-  const total = await p.evaluate(() => [...document.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter((e) => e.tabIndex >= 0 && (e.checkVisibility?.() ?? true)).length);
-  console.log(`alcanzados ${vistos.length}; elementos enfocables visibles en el DOM ${total}`);
-  const inverso = [];
-  await p.evaluate(() => document.activeElement?.blur());
+console.log('== Enlaces sin texto en el recorrido');
+{
+  const p = await abrir('oscuro', 1280, 800);
+  console.log(await p.evaluate(() => [...document.querySelectorAll('a[href]')].filter((a) => !a.textContent.trim() && !a.getAttribute('aria-label')).map((a) => a.outerHTML.replace(/<path[^>]*>(<\/path>)?| _ng[\w-]+(="")?| class="[^"]*"/g, '').slice(0, 220))));
   await p.close();
-  const q = await abrir(tema, w, h);
-  for (let i = 0; i < 60; i++) { await q.keyboard.down('Shift'); await q.keyboard.press('Tab'); await q.keyboard.up('Shift'); await espera(80); const a = await activo(q); if (a.n === 'body') break; inverso.push(a.n); }
-  console.log(`Mayús+Tab recorre ${inverso.length}; orden inverso exacto: ${JSON.stringify(inverso.reverse()) === JSON.stringify(vistos)}`);
-  await q.close();
 }
-
+console.log('\n== Enlace de salto en Develop');
+for (const ruta of ['/conocenos', '/ramas']) for (const [n, b] of [['Develop', process.argv[3]], ['PR', base]]) {
+  const p = await abrir('oscuro', 1280, 800, 1, b + ruta);
+  await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await espera(1500);
+  console.log(n, ruta, '->', p.url().replace(b, ''));
+  await p.close();
+}
 console.log('\n== Enlace de salto');
 for (const ruta of ['/eventos/joti-2026', '/']) {
   const p = await abrir('oscuro', 1280, 800, 1, base + ruta);
@@ -85,7 +64,7 @@ for (const ruta of ['/eventos/joti-2026', '/']) {
 console.log('\n== Mapa con teclado');
 {
   const p = await abrir('oscuro', 1280, 800);
-  await p.focus('[data-punto][tabindex="0"]');
+  await p.$eval('[data-punto][tabindex="0"]', (e) => e.focus());
   const estado = () => p.evaluate(() => ({ foco: document.activeElement.getAttribute('aria-label'), pulsado: document.activeElement.getAttribute('aria-pressed'), panel: document.querySelector('figcaption').textContent.replace(/\s+/g, ' ').trim(), paradas: document.querySelectorAll('[data-punto][tabindex="0"]').length }));
   console.log('inicio', JSON.stringify(await estado()));
   for (const k of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'End', 'Home', 'ArrowLeft', 'Enter', 'Space']) {

@@ -5,12 +5,19 @@ const inst = createRequire(join(process.env.HERRAMIENTAS, 'package.json'));
 const puppeteer = inst('puppeteer-core');
 const [antes, ahora] = process.argv.slice(2);
 const nav = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome' });
+const nueva = nav.newPage.bind(nav);
+nav.newPage = async () => {
+  const p = await nueva();
+  await p.setRequestInterception(true);
+  p.on('request', (q) => (new URL(q.url()).hostname === 'localhost' ? q.continue() : q.abort()));
+  return p;
+};
 const rutas = ['/', '/acceso', '/conocenos', '/contacto', '/documentos', '/eventos', '/eventos/joti-2026', '/legal/accesibilidad', '/legal/aviso-legal', '/legal/cookies', '/legal/privacidad', '/preinscripcion', '/ramas'];
 async function leer(base, ruta) {
   const p = await nav.newPage();
   const errores = [];
   p.on('pageerror', (x) => errores.push(x.message));
-  p.on('console', (m) => ['error', 'warning'].includes(m.type()) && errores.push(m.text()));
+  p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('ERR_FAILED') && errores.push(m.text()));
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await p.goto(base + ruta, { waitUntil: 'networkidle0' });
   await new Promise((r) => setTimeout(r, 500));
