@@ -1,6 +1,6 @@
 # Plan de trabajo del frontend
 
-Última revisión: 30/11/2026.
+Última revisión: 01/12/2026.
 
 ## Orden
 
@@ -23,7 +23,7 @@ Lanzamiento MVP (A + B + D)  →  Bloque C  →  Fase 2: CMS (Sveltia, ADR-0003)
 En este orden. Los dos primeros no dependen de nadie más que de quien programa.
 
 1. **CI (0.7).** Es la red que falta: comprueba la accesibilidad de cada PR y avisa si un cambio desde el CMS rompe el build.
-2. **Organización del grupo en GitHub** (al menos dos propietarios, 2FA obligatorio, repositorio privado) y **despliegue (0.8)**. Hoy el repositorio está en una cuenta personal. El despliegue desbloquea las previews por PR, el backoffice en producción y la función de preinscripción.
+2. **Organización del grupo en GitHub** (al menos dos propietarios, 2FA obligatorio, repositorio privado) y **despliegue (0.8)** en el servidor propio ([ADR-0005](../adr/0005-despliegue.md)). Hoy el repositorio está en una cuenta personal. El despliegue desbloquea el backoffice en producción y el envío de preinscripciones.
 3. **En paralelo, mientras contesta el kraal:** mover a `src/content` el texto escrito a mano y terminar el SEO (0.6).
 4. **Pedir al kraal, en un solo mensaje,** todo lo de la lista «Pendiente del kraal», empezando por el buzón de las preinscripciones.
 
@@ -40,7 +40,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 | ⏳ 0.5 | Componentes base en `shared/ui`: botón, tarjeta, encabezado de sección, imagen responsive | Con estado de foco visible y contraste ≥ 4,5:1. Existe `mapa-conexiones`; faltan los cuatro de la lista |
 | ⏳ 0.6 | SEO por página: `<title>`, meta description, `lang="es"` | Cada ruta con título único. Hechos los títulos (`routeMeta`) y el `lang="es"`; faltan `core/seo`, la meta description y Open Graph |
 | 0.7 | CI: lint + build + tests + axe + Lighthouse (umbral de accesibilidad ≥ 95) | La PR falla si baja la accesibilidad. También avisa si un commit del CMS rompe el build |
-| 0.8 | Despliegue en Cloudflare Pages con preview por PR | URL de preview en cada PR. El hosting quedó cerrado en Cloudflare Pages ([ADR-0002](../adr/0002-destino-de-las-preinscripciones.md)). Antes conviene tener la organización del grupo en GitHub |
+| 0.8 | Despliegue en servidor propio con Docker Compose | La web se publica sola desde `main` y se cumplen las condiciones del [ADR-0005](../adr/0005-despliegue.md) antes de exponerla. Sin preview por PR |
 
 **Deuda consciente.** Varias páginas se adelantaron para poder ver la web funcionando, así que su texto está escrito a mano dentro del componente. Eso **incumple la definición de hecho** a propósito y de forma temporal. Ya se movió lo que edita el CMS (ramas, eventos, documentos, noticias y álbumes). **Faltan Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales**, y también la portada, salvo sus noticias. Las páginas ya no llevan un aviso visible de borrador (el grupo lo quitó), así que esta lista es el único recordatorio.
 
@@ -52,7 +52,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 - [x] **Ramas**: un desplegable por rama, leído de `src/content/secciones`. Sin página de detalle (decisión en [paginas.md](paginas.md)). Faltan las edades definitivas
 
 ### Bloque B — Servicio
-- [ ] **Preinscripción**: formulario accesible y validado con los datos mínimos (Enmienda 1 del ADR-0001). El canal de envío ya está decidido ([ADR-0002](../adr/0002-destino-de-las-preinscripciones.md): función de Cloudflare → correo), pero **está bloqueado por el buzón del grupo y por el despliegue (0.8)**. Todavía no envía nada
+- [ ] **Preinscripción**: formulario accesible y validado con los datos mínimos (Enmienda 1 del ADR-0001). El canal de envío ya está decidido ([ADR-0002](../adr/0002-destino-de-las-preinscripciones.md): `auth-service` → correo), pero **está bloqueado por el endpoint, el buzón del grupo y el despliegue (0.8)**. Todavía no envía nada
 - [ ] **Contacto**: dirección, correo, horario de reuniones y mapa de OpenStreetMap. Faltan las redes sociales
 - [ ] **Legal**: aviso legal, privacidad, cookies y declaración de accesibilidad. Las cuatro existen con un párrafo de «estamos preparando este texto»; los textos son del Bloque D
 - [x] **404**, con enlaces útiles
@@ -68,9 +68,9 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 ### Fase 2 — CMS ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md))
 - [x] Backoffice con Sveltia en `public/backoffice/`, funcionando en local sin login
 - [x] `/acceso` como puerta hacia el backoffice
-- [ ] Organización del grupo en GitHub, OAuth App y autenticador en Cloudflare (o login PKCE, si GitHub ya lo permite)
-- [ ] **Decidir** si el CMS publica directamente en `main` (exento del flujo de PR) o abre una PR por cada cambio (`editorial_workflow`). Hoy publica en `main`, y eso choca con proteger la rama
-- [ ] **Procedimiento para retirar una foto publicada por error**: revertir el commit no basta, porque la foto sigue en el historial de Git y en los despliegues antiguos de Cloudflare Pages
+- [ ] Organización del grupo en GitHub, GitHub App y acceso a través de `auth-service` ([ADR-0004](../adr/0004-servicio-de-usuarios.md))
+- [x] El CMS publica directamente en `main`, exento del flujo de PR ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md), enmienda 3; pendiente de aprobar por el kraal)
+- [ ] **Procedimiento para retirar una foto publicada por error**: revertir el commit no basta, porque la foto sigue en el historial de Git y en las versiones antiguas de la imagen de la web
 - [ ] Guía de una página para quien edita
 - [ ] Imágenes dentro del texto de una noticia: el editor no obliga a describirlas
 
@@ -90,7 +90,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 
 - **Una issue por página** (plantilla «Nueva página» en `.github/ISSUE_TEMPLATE`), asignada a una persona.
 - **Una rama por issue**: `feat/conocenos`, `feat/contacto`…
-- **PR con preview**: la revisa otra persona y la checklist de accesibilidad debe estar completa. La preview depende de la 0.8.
+- **PR hacia `Develop`**: la revisa otra persona, ejecutando la web en local, y la checklist de accesibilidad debe estar completa.
 - Si sois **una sola persona de desarrollo**: sigue la lista de «Próximos pasos».
 
 ## Definición de hecho (todas las páginas)

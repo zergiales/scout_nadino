@@ -1,7 +1,7 @@
 # ADR-0003: CMS y acceso de quien edita la web
 
 **Estado:** Propuesto
-**Fecha:** 25/10/2026 · **Revisado:** 30/11/2026 ([enmienda 3](#enmienda-3-revisión-antes-de-aprobar-30112026))
+**Fecha:** 25/10/2026 · **Revisado:** 30/11/2026 ([enmienda 3](#enmienda-3-revisión-antes-de-aprobar-30112026)) y 01/12/2026 ([enmienda 4](#enmienda-4-servidor-propio-en-lugar-de-cloudflare-01122026))
 **Deciden:** Sergio + kraal del grupo
 
 ## Contexto
@@ -14,18 +14,18 @@ Restricciones, las mismas de siempre:
 
 - **Coste 0 €** salvo el dominio.
 - **Nadie vigila el sistema** y el kraal rota cada pocos años. Lo que haya que mantener, no se mantendrá.
-- **El hosting es Cloudflare Pages** ([ADR-0001, enmienda 3](0001-arquitectura-frontend.md#enmienda-3-el-hosting-es-cloudflare-pages-30112026)).
+- **El hosting es Cloudflare Pages.** → **Enmendada**: servidor propio ([enmienda 4](#enmienda-4-servidor-propio-en-lugar-de-cloudflare-01122026)).
 - **Quien edita no es técnico.** El editor tiene que ser un formulario, no Markdown ni Git.
 - **Todos los usuarios que se den de alta pueden editar y publicar.** No hay roles (decisión del grupo, 25/10/2026).
 
 ## Decisión
 
-**CMS basado en Git en `/backoffice`, con Sveltia CMS, login con GitHub y un pequeño autenticador OAuth en Cloudflare.**
+**CMS basado en Git en `/backoffice`, con Sveltia CMS, login con GitHub y un pequeño autenticador OAuth en Cloudflare.** → El login y el autenticador quedan sustituidos (enmiendas 3 y 4).
 
 1. Quien edita entra en `/backoffice` (desde el botón «Acceso» de la cabecera) e inicia sesión con **su cuenta de GitHub**.
 2. Rellena un formulario: «Nueva noticia», «Nuevo evento», «Subir documento».
 3. Al guardar, el CMS hace un commit del `.md` (y de las imágenes) en el repositorio.
-4. Cloudflare Pages lo despliega solo. En uno o dos minutos está publicado.
+4. Cloudflare Pages lo despliega solo. En uno o dos minutos está publicado. → **Enmendada** (enmienda 4).
 
 Las piezas:
 
@@ -146,6 +146,18 @@ Al mover el repositorio hay que actualizar `backend.repo` en `config.yml`.
 
 El proyecto fija la 0.233.0. A 30/11/2026, npm marca como última la [5.1.0](https://registry.npmjs.org/@sveltia/cms/latest). No se actualiza sin probarlo y recalcular el hash de integridad. **Sin revisar** los cambios entre ambas.
 
+## Enmienda 4: servidor propio en lugar de Cloudflare (01/12/2026)
+
+Sergio ha decidido alojarlo todo en un servidor propio ([ADR-0005](0005-despliegue.md)). En este ADR:
+
+- Donde dice que Cloudflare Pages despliega, ahora GitHub Actions publica la imagen de la web desde `main` y el servidor la descarga. Publicar tardará varios minutos (sin medir).
+- **No habrá autenticador en Cloudflare** ni como Worker ni como Pages Function. El acceso del kraal lo da `auth-service` ([ADR-0004](0004-servicio-de-usuarios.md)), en `/cms/auth` del mismo dominio, y ya se está desarrollando.
+- El `base_url` de `config.yml` será el dominio de la web, con [`auth_endpoint: cms/auth`](https://sveltiacms.app/en/docs/backends).
+- El riesgo del secreto de la OAuth App desaparece; el secreto que importa es la clave privada de la GitHub App, que vive en el servidor.
+- Como el token puede escribir en todo el repositorio y `main` se despliega sola, el ADR-0005 limita qué se actualiza sin intervención.
+- Al retirar una foto hay que borrar también las versiones antiguas de la imagen de la web.
+- Si el repositorio pasa a privado, las imágenes siguen siendo públicas (ADR-0005).
+
 ## Qué se aprueba
 
 CMS basado en Git en `/backoffice` con Sveltia, contenido en Markdown, publicación directa en `main` sin revisión, y repositorio privado en una organización del grupo. La forma de entrar la decide el ADR-0004. La aprobación del kraal está pendiente.
@@ -154,11 +166,11 @@ CMS basado en Git en `/backoffice` con Sveltia, contenido en Markdown, publicaci
 
 1. [x] Hecha la 0.4 y movido el contenido a `src/content` (noticias, eventos, documentos y ramas).
 2. [x] Noticias, que es lo que más se va a editar: tres últimas en la portada, con su texto desplegable (enmienda 1).
-3. [ ] Despliegue en Cloudflare Pages (0.8).
-4. [ ] Crear la organización del grupo en GitHub, mover el repositorio y hacerlo privado. La OAuth App y el autenticador quedan aplazados (enmienda 3).
+3. [ ] Despliegue en el servidor propio (0.8, ADR-0005).
+4. [ ] Crear la organización del grupo en GitHub, mover el repositorio y hacerlo privado. La OAuth App y el autenticador no se montan (enmiendas 3 y 4).
 5. [x] `public/backoffice/` con Sveltia y `config.yml`: colecciones `noticias`, `eventos`, `documentos` y `secciones` (solo editar). Falta el `base_url` del autenticador.
 6. [x] `/acceso` es la puerta: formulario que manda al backoffice a través de `AccesoService` (enmienda 2).
 7. [ ] Comprobar antes de desplegarlo, porque cambia: el estado de Decap como plan B. PKCE comprobado el 30/11/2026: sigue sin estar disponible (enmienda 3).
 8. [ ] Guía de una página para quien edita: cómo entrar, cómo publicar, qué fotos se pueden subir.
-9. [ ] Escribir cómo retirar una foto publicada por error: historial de Git y despliegues antiguos de Cloudflare Pages.
+9. [ ] Escribir cómo retirar una foto publicada por error: historial de Git y versiones antiguas de la imagen de la web.
 10. [ ] Comprobar si el grupo puede acogerse al plan gratuito de GitHub para organizaciones sin ánimo de lucro.

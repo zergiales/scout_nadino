@@ -1,7 +1,7 @@
 # ADR-0001: Arquitectura del frontend de la web del Grupo Scout Nadino
 
 **Estado:** Propuesto
-**Fecha:** 07/10/2026 · **Revisado:** 30/11/2026
+**Fecha:** 07/10/2026 · **Revisado:** 01/12/2026
 **Deciden:** Sergio + kraal del grupo
 
 ## Contexto
@@ -21,7 +21,7 @@ Queremos rehacerla desde cero para demostrar que una web propia y bien hecha es 
 1. **Angular 22 con Analog** (meta-framework de Angular) y **prerender a HTML estático**. Rutas basadas en ficheros (`src/app/pages`) y contenido en **Markdown** (`src/content`).
 2. **Tailwind CSS** para los estilos, con los colores del grupo definidos como *tokens*. **Angular CDK / Spartan UI** solo para componentes interactivos (menú móvil, diálogos, pestañas). En la práctica el menú móvil se hizo con un `signal` propio y sin CDK: para una lista de cinco enlaces no hace falta overlay ni foco atrapado, y así no se añade una dependencia. El CDK sigue siendo la opción si aparece un diálogo de verdad.
 3. **Capa de servicios obligatoria:** los componentes nunca leen contenido directamente. Hoy los servicios leen Markdown; mañana llamarán a la API de Spring Boot sin cambiar los componentes.
-4. **Hosting estático** (Cloudflare Pages o Netlify), con despliegue automático desde `main` y *preview* por cada PR. → **Cerrada en Cloudflare Pages**, ver [Enmienda 3](#enmienda-3-el-hosting-es-cloudflare-pages-30112026).
+4. **Hosting estático** (Cloudflare Pages o Netlify), con despliegue automático desde `main` y *preview* por cada PR. → **Enmendada**: servidor propio y sin previews por PR, ver [Enmienda 3](#enmienda-3-la-web-se-aloja-en-un-servidor-propio-01122026).
 5. **Sin backend en la fase 1.** Contacto con correo y dirección, sin formulario; inscripción mediante enlace a un formulario externo. → **Enmendada**, ver [Enmienda 1](#enmienda-1-formulario-de-preinscripción-propio-19102026).
 6. **Accesibilidad como criterio de aceptación:** WCAG 2.1 AA, comprobado con axe y Lighthouse en CI.
 
@@ -82,7 +82,7 @@ La decisión 5 decía que la inscripción sería «un enlace a un formulario ext
 
 **Lo que hace viable el formulario propio es recortar los datos.** La preinscripción solo pide nombre del adulto de contacto, correo, un teléfono, el año de nacimiento del educando y observaciones. Sin nombre del menor, sin fecha exacta y sin domicilio: con eso sobra para apartar una plaza y llamar a la familia. El resto se recoge en persona al formalizar la inscripción.
 
-**Lo que no cambia:** la web sigue siendo estática y sin servidor propio. El envío irá a un servicio externo de plan gratuito (Cloudflare Pages Functions, Netlify Forms o similar), **pendiente de decidir**, y saldrá de un servicio de `core/services`, nunca del componente. Hasta que se decida, el formulario valida pero no envía, y lo dice en pantalla.
+**Lo que no cambia:** la web sigue siendo estática y sin servidor propio. El envío irá a un servicio externo de plan gratuito (Cloudflare Pages Functions, Netlify Forms o similar), **pendiente de decidir**, y saldrá de un servicio de `core/services`, nunca del componente. Hasta que se decida, el formulario valida pero no envía, y lo dice en pantalla. → **Enmendada**: lo recibe un servidor propio (enmienda 3).
 
 **Consecuencias:** un proveedor más que declarar en la política de privacidad, y el tope de envíos del plan gratuito como límite. Para las preinscripciones de un grupo scout, sobra.
 
@@ -90,50 +90,30 @@ La decisión 5 decía que la inscripción sería «un enlace a un formulario ext
 
 El iframe de Google Maps instala cookies, lo que obligaría a un banner de consentimiento en todo el sitio y contradiría lo que dice la página de cookies. Se usa OpenStreetMap, que no instala ninguna. La dirección va además en texto dentro de un `<address>`, porque un mapa incrustado no lo lee un lector de pantalla.
 
-### Enmienda 3: el hosting es Cloudflare Pages (30/11/2026)
+### Enmienda 3: la web se aloja en un servidor propio (01/12/2026)
 
-La decisión 4 decía «Cloudflare Pages o Netlify». Se cierra: **la web pública se aloja en Cloudflare Pages**, plan gratuito. El alojamiento de `auth-service` y de PostgreSQL **no se decide aquí**: sigue abierto.
+La decisión 4 decía «Cloudflare Pages o Netlify», con *preview* por cada PR. Se llegó a proponer Cloudflare Pages ([PR #11](https://github.com/zergiales/scout_nadino/pull/11)), pero **Sergio ha decidido que no haya Cloudflare Pages ni ninguna cuota**: la web, el backoffice, `auth-service` y PostgreSQL van en un servidor Debian propio con Docker Compose, en su casa. Cómo, en el [ADR-0005](0005-despliegue.md).
 
-| Motivo | Dato comprobado el 30/11/2026 |
-|---|---|
-| Servir la web no consume cuota | [Las peticiones a ficheros estáticos son gratuitas e ilimitadas](https://developers.cloudflare.com/pages/functions/pricing/) |
-| El límite de compilaciones sobra | [500 al mes, una a la vez, 20 minutos como máximo; 20.000 ficheros de hasta 25 MiB](https://developers.cloudflare.com/pages/platform/limits/) |
-| Una cuota agotada no apaga la web | En [Netlify](https://www.netlify.com/pricing/), al gastar los 300 créditos del mes se pausan todos los proyectos de la cuenta |
-| Preview por rama sin montar nada | [Cada rama que no es la de producción genera una preview](https://developers.cloudflare.com/pages/get-started/git-integration/); sirve repositorios privados y de organización |
-| La preinscripción cabe en el mismo proveedor | Pages Functions ([ADR-0002](0002-destino-de-las-preinscripciones.md)) |
+**Qué cambia:**
 
-**Pages y no Workers con ficheros estáticos.** Cloudflare [recomienda Workers para los sitios estáticos nuevos](https://developers.cloudflare.com/pages/), donde servir estáticos [también es gratis e ilimitado](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); la página no anuncia la retirada de Pages. Aun así se elige Pages:
+- La web sigue siendo HTML prerenderizado. La sirve Caddy desde ese servidor, en el mismo dominio que `/api` y `/cms`.
+- Se publica sola desde `main` cuando pasan las comprobaciones.
+- **No hay *preview* por PR.** Se revisa con el CI y en local.
+- La preinscripción de la enmienda 1 ya no va a un servicio externo: la recibe `auth-service` ([ADR-0002](0002-destino-de-las-preinscripciones.md)). Deja de ser cierto que no haya servidor propio.
 
-- Workers [solo admite dominios cuyo DNS gestione Cloudflare](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/). Pages admite además un [subdominio con DNS externo](https://developers.cloudflare.com/pages/configuration/custom-domains/), y hoy no se sabe si el DNS del dominio se podrá mover.
-- Las previews por rama vienen con la integración con Git, y los demás ADR ya cuentan con Pages. El equivalente en Workers **no se ha comprobado**.
+**Qué no cambia:** la web pública no depende del backend y se puede mover a cualquier alojamiento estático.
 
-El riesgo es empezar en el producto que ya no se recomienda. Se acepta porque la web son ficheros estáticos y se puede mover. **A revisar antes de la tarea 0.8:** si el DNS ya puede estar en Cloudflare, cambiar entonces a Workers cuesta menos que hacerlo después.
-
-**Configuración que debe cumplir el despliegue (tarea 0.8):**
-
-| Ajuste | Valor |
-|---|---|
-| Cuenta de Cloudflare | Del grupo, nunca personal, con al menos dos personas con acceso |
-| Rama de producción | `main`. El resto de ramas, incluida `Develop`, generan preview |
-| Directorio raíz | `frontend` |
-| Comando y salida | `npm run build` → `dist/analog/public` |
-| Node | `NODE_VERSION=24`. [Por defecto usa la 22](https://developers.cloudflare.com/pages/configuration/build-image/) y el proyecto se desarrolla sobre la 24 |
-| Previews | Restringidas con una política de Access: [son públicas por defecto](https://developers.cloudflare.com/pages/configuration/preview-deployments/) y pueden enseñar fotos todavía sin revisar. Quien las revise necesita acceso a la cuenta |
-| 404 | El build tiene que generar `404.html` en la raíz. Sin él, [Pages sirve `index.html`](https://developers.cloudflare.com/pages/configuration/serving-pages/) en las rutas que no existen. **Sin comprobar** si el build actual lo genera |
-
-**Dominio.** Para usar `scoutsnadino.es` sin `www`, Cloudflare [exige gestionar el DNS del dominio](https://developers.cloudflare.com/pages/configuration/custom-domains/). Antes de cambiarlo hay que saber quién controla el dominio y dónde está el correo, y copiar sus registros (sobre todo los `MX`): un cambio de DNS mal hecho deja al grupo sin correo.
-
-**Consecuencias:** Cloudflare pasa a tratar datos de quien visita la web (como mínimo la dirección IP) y hay que declararlo en la política de privacidad. Su [acuerdo de tratamiento de datos va incorporado al contrato de autoservicio](https://www.cloudflare.com/terms/) y las transferencias fuera del EEE se apoyan en [cláusulas contractuales tipo y en el Data Privacy Framework](https://www.cloudflare.com/trust-hub/gdpr/). El tratamiento **no queda limitado a la UE**: la [suite de localización de datos es solo para Enterprise](https://developers.cloudflare.com/data-localization/).
+**Consecuencias:** se pierde una ventaja de la decisión original. Ahora hay un servidor que mantener, y un corte de luz o de internet deja caída toda la web.
 
 ## Qué se aprueba
 
-La arquitectura de las decisiones 1 a 6 con las enmiendas 1 a 3. La aprobación del kraal está pendiente; hasta entonces el estado sigue siendo «Propuesto».
+La arquitectura de las decisiones 1 a 6 con las enmiendas 1 a 3. La enmienda 3 es una decisión de Sergio. La aprobación del kraal está pendiente; hasta entonces el estado sigue siendo «Propuesto».
 
 ## Acciones
 
 1. [x] Generar el proyecto Analog en `frontend/` (ver `frontend/README.md`). Hecho con la plantilla «Blog» de Analog 2.8 sobre Angular 22, Tailwind 4 y `static: true` en `vite.config.ts` para prerenderizar sin servidor.
 2. [ ] Definir tokens de diseño (colores del grupo y de cada sección) en Tailwind. Hay tokens **provisionales** en `src/styles.css`, elegidos solo por contraste; faltan los colores oficiales del grupo.
 3. [x] Montar el layout accesible: skip link, header, navegación, footer.
-4. [ ] Configurar el despliegue en Cloudflare Pages (enmienda 3) y el CI con axe + Lighthouse.
+4. [ ] Configurar el despliegue en el servidor propio (ADR-0005) y el CI con axe + Lighthouse.
 5. [ ] Desarrollar las páginas según `docs/frontend/plan-trabajo.md`.
 6. [ ] Redactar «Cómo publicar contenido» para el kraal.

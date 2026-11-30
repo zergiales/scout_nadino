@@ -1,7 +1,7 @@
 # ADR-0004: Servicio propio de usuarios para entrar al backoffice
 
 **Estado:** Propuesto
-**Fecha:** 07/11/2026 · **Revisado:** 30/11/2026 ([enmienda 1](#enmienda-1-revisión-antes-de-aprobar-30112026))
+**Fecha:** 07/11/2026 · **Revisado:** 30/11/2026 ([enmienda 1](#enmienda-1-revisión-antes-de-aprobar-30112026)) y 01/12/2026 ([enmienda 2](#enmienda-2-servidor-propio-y-un-solo-dominio-01122026))
 **Deciden:** Sergio + kraal del grupo
 
 ## Contexto
@@ -50,7 +50,7 @@ En el frontend solo cambian dos cosas: `AccesoService` llama a `POST /api/acceso
 | Contraseñas | Argon2id (`Argon2PasswordEncoder` de Spring Security). Nunca en claro, nunca en logs |
 | Base de datos | PostgreSQL, con migraciones Flyway |
 | Permiso para publicar | Token de GitHub que **caduca en una hora**, generado al momento. Su origen depende de la prueba de la acción 1 (ver «Opciones», punto 3) |
-| Dominio | La API en un subdominio del de la web (p. ej. `api.scoutsnadino.es`), para que la cookie sea del mismo sitio |
+| Dominio | La API en un subdominio del de la web (p. ej. `api.scoutsnadino.es`), para que la cookie sea del mismo sitio. → **Enmendada**: mismo dominio, en `/api` y `/cms` (enmienda 2) |
 
 ### Datos
 
@@ -152,14 +152,11 @@ Forman parte de la decisión y necesitan test.
 | Requisito | Motivo |
 |---|---|
 | `/cms/auth` entrega el token con `postMessage` **solo al origen exacto de la web**, nunca a `*` | Una cookie `SameSite=Lax` viaja al abrir la ventana desde cualquier web. Sin este control, una página ajena podría abrirla y quedarse el token de quien tenga sesión |
-| CORS con credenciales solo para el origen exacto de la web | La web y la API son del mismo sitio, pero de orígenes distintos |
-| El token CSRF se entrega en la respuesta de un endpoint y el frontend lo manda en una cabecera | La web no puede leer una cookie del subdominio de la API, y no conviene abrirla a todo el dominio |
 | El token de GitHub se pide [limitado a este repositorio y solo a los permisos necesarios](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app) (`contents: write`; nunca `workflows`) | Si no se indica, hereda todos los repositorios y permisos de la instalación |
 
-Y tres límites que conviene saber:
+Y dos límites que conviene saber:
 
 - Una baja o un cierre de sesión impiden pedir tokens nuevos, pero **un token ya entregado sigue valiendo hasta que caduca** (como mucho [una hora](https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app)), porque el servicio no lo guarda.
-- En las previews (`*.pages.dev`) la cookie no es del mismo sitio: el acceso se prueba en local o en el dominio del grupo.
 - La protección de ramas depende del [ADR-0003, enmienda 3](0003-cms-y-acceso-de-editores.md#enmienda-3-revisión-antes-de-aprobar-30112026): con el repositorio privado en GitHub Free no la hay.
 
 ### Estado real del código y estructura
@@ -174,40 +171,48 @@ Al implementar: `Argon2PasswordEncoder` necesita Bouncy Castle, que no está en 
 
 [`GET /user` no figura entre las llamadas que admite un token de instalación](https://docs.github.com/en/rest/users/users#get-the-authenticated-user). **Sin comprobar** cómo reacciona Sveltia. El plan B (3C) es más caro de lo descrito: `api_root` está [documentado para GitHub Enterprise Server](https://sveltiacms.app/en/docs/backends/github), no para un intermediario propio, y habría que reenviar también la API GraphQL.
 
-### Opción nueva: Sveltia CMS Additions
+## Enmienda 2: servidor propio y un solo dominio (01/12/2026)
 
-El proyecto Sveltia ofrece ahora [un servicio que hace casi lo mismo que este ADR](https://sveltiacms.app/docs/additions):
+Sergio ha decidido alojar `auth-service` y PostgreSQL en su servidor, junto a la web, y **desarrollar el servicio ya**, sin esperar al kraal. Este ADR sigue «Propuesto». El despliegue está en el [ADR-0005](0005-despliegue.md).
 
-- Gratuito, licencia MIT, desplegado en una cuenta propia de Cloudflare y [pensado para el plan gratuito](https://sveltiacms.app/docs/additions).
-- [Usuario y contraseña, sin cuenta de GitHub](https://sveltiacms.app/docs/additions/users), y tokens de corta duración limitados al repositorio mediante una GitHub App. Al desactivar a alguien, sus tokens se revocan.
-- Quitaría el riesgo principal de este ADR (no hay servidor ni base de datos que alojar) y el código de autenticación propio.
+### Un solo dominio
 
-| En contra | Dato a 30/11/2026 |
+La web, `/api` y `/cms` comparten origen. Se sustituye el subdominio de la decisión y quedan así los requisitos:
+
+| Requisito | Detalle |
 |---|---|
-| Recién publicado | [Primera versión en npm el 22/11/2026](https://registry.npmjs.org/@sveltia/cms-additions); la última es la 1.0.2. [El repositorio](https://github.com/sveltia/sveltia-cms-additions) mostraba 6 commits y 2 estrellas |
-| Obliga a actualizar el CMS | Pide [Sveltia 0.271.0 o posterior](https://sveltiacms.app/docs/additions) |
-| Datos | Se guardan en un Durable Object de Cloudflare. La [guía](https://sveltiacms.app/docs/additions/setup) no dice dónde; Cloudflare [permite fijarlos en la UE](https://developers.cloudflare.com/durable-objects/reference/data-location/), pero no se ha comprobado que este servicio lo haga |
-| Contradice una decisión del grupo | Sustituiría el servicio en Java 25 y Spring Boot 4 |
+| Sin CORS | El servicio no habilita ningún origen cruzado |
+| `/cms/auth` entrega el token solo al origen de la web | Se mantiene: el origen va en la configuración, nunca se toma de la petición ni es `*` |
+| CSRF | [`csrf.spa()`](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html) de Spring Security: cookie `XSRF-TOKEN` y cabecera `X-XSRF-TOKEN`, que [Angular manda solo](https://angular.dev/best-practices/security) al mismo origen. La web es estática: pide `GET /api/csrf` antes del primer `POST` y de nuevo tras entrar o salir |
+| Cookie de sesión | `HttpOnly`, `Secure`, `SameSite=Lax`, sin `Domain`; con prefijo `__Host-` (configuración con Spring Session sin verificar) |
+| Detrás de Caddy | La IP del cliente se toma solo de las cabeceras que pone el proxy |
+| Límites | Por usuario y por IP en `/api/acceso`; `/actuator` no se publica |
 
-**Decisión:** no se adopta ahora y la propuesta sigue siendo `auth-service`, pero **se evalúa antes de implementar los endpoints de acceso (acción 5) y de contratar alojamiento**, no antes del 04/01/2027, para dar tiempo a que el proyecto madure. **Motivo:** es la única vía encontrada que resuelve el acceso del kraal a 0 € sin un servidor que vigilar, pero no se pone el acceso de todos en algo de una semana. Se recomendará cambiar si cumple las cuatro condiciones: la prueba publica correctamente, se sabe dónde quedan los datos y es aceptable, el proyecto sigue mantenido, y el grupo acepta prescindir del servicio en Java. Si no, sigue este ADR.
+### Preinscripción
 
-### Alojamiento
+`POST /api/preinscripcion` es otra función de este mismo servicio ([ADR-0002](0002-destino-de-las-preinscripciones.md)). No usa sesión ni base de datos.
 
-**Sigue abierto.** PostgreSQL en local con Docker vale solo para desarrollar. El alojamiento de `auth-service` y de PostgreSQL se decidirá a partir de la propuesta de despliegue ([PR #10](https://github.com/zergiales/scout_nadino/pull/10)), que todavía no está aceptada.
+### Sveltia CMS Additions: descartada
+
+La [PR #11](https://github.com/zergiales/scout_nadino/pull/11) proponía evaluar [Sveltia CMS Additions](https://sveltiacms.app/docs/additions) antes de implementar el acceso. **No se evalúa:** se despliega en una cuenta de Cloudflare y sustituiría al servicio propio, justo lo contrario de lo decidido.
+
+### Secretos
+
+A los dos de «Consecuencias» se suma la credencial SMTP. Cómo se guardan, en el ADR-0005.
 
 ## Qué se aprueba
 
-Un solo servicio en Java 25 y Spring Boot 4, usuarios en PostgreSQL, sesión en cookie y token de GitHub de una hora, con los requisitos de la enmienda 1. **No** se aprueban todavía el alojamiento ni la elección entre las opciones 3A y 3C, que dependen de la prueba. La aprobación del kraal está pendiente.
+Un solo servicio en Java 25 y Spring Boot 4, usuarios en PostgreSQL, sesión en cookie y token de GitHub de una hora, con los requisitos de la enmienda 1. Con la enmienda 2, en un solo dominio y alojado según el ADR-0005. **No** se aprueba todavía la elección entre las opciones 3A y 3C, que depende de la prueba. La aprobación del kraal está pendiente.
 
 ## Acciones
 
 1. [ ] **Prueba:** crear la GitHub App, generar un token de instalación a mano y comprobar que Sveltia publica con él. Decide entre las opciones 3A y 3C.
-2. [x] **Alojamiento, de momento:** PostgreSQL en local, con Docker (decisión del 07/11/2026). Más adelante se migrará a un servidor; ese paso sigue siendo el riesgo principal y se decidirá aparte.
+2. [x] **Alojamiento, de momento:** PostgreSQL en local, con Docker (decisión del 07/11/2026). Más adelante se migrará a un servidor; ese paso sigue siendo el riesgo principal y se decidirá aparte. → Decidido: servidor propio (ADR-0005).
 3. [ ] Decidir quién da las altas mientras no haya área privada.
 4. [ ] Esqueleto en `backend/`. Hecho: `auth-service` con su `pom.xml` y `compose.yaml` (PostgreSQL para desarrollo). Falta: Flyway con las tablas. Sin pom padre (enmienda 1).
 5. [ ] `POST /api/acceso`, `POST /api/salir` y `GET /cms/auth`, con sus tests.
 6. [ ] Cambiar `AccesoService` en el frontend y añadir `base_url` en `config.yml`.
-7. [ ] Health, logs y ping externo antes de abrirlo al kraal.
+7. [ ] Health, logs y ping externo antes de abrirlo al kraal, y las condiciones del ADR-0005.
 8. [ ] Actualizar la guía de quien edita: se entra por `/acceso`, y la sesión de edición dura una hora.
-9. [ ] Evaluar Sveltia CMS Additions antes de la acción 5 y de contratar alojamiento (enmienda 1).
+9. [ ] `POST /api/preinscripcion` y `GET /api/csrf`, con sus tests.
 10. [ ] Fijar cuánto tiempo se conservan los registros de acceso (usuario e IP) y `emision_token`: son datos personales de los monitores.
