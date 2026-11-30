@@ -8,7 +8,7 @@ Es gratis y no necesita cuenta. A cambio:
 - **El enlace muere al cerrar el túnel.** Al día siguiente sale otro y hay que volver a pasarlo.
 - **Cualquiera con el enlace puede verla.** Si se lo pasas a familias, avisa de que es una vista previa: el formulario de preinscripción todavía no envía nada.
 
-Para un enlace fijo que no dependa de tu ordenador, lo que toca es publicarla en Cloudflare Pages (tarea 0.8 del [plan de trabajo](plan-trabajo.md)).
+Para un enlace fijo que no dependa de tu ordenador, lo que toca es desplegarla en el servidor propio (tarea 0.8 del [plan de trabajo](plan-trabajo.md), [ADR-0005](../adr/0005-despliegue.md)).
 
 ## Antes de la primera vez
 
