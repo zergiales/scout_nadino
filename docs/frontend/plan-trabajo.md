@@ -1,6 +1,6 @@
 # Plan de trabajo del frontend
 
-Última revisión: 04/11/2026.
+Última revisión: 30/11/2026.
 
 ## Orden
 
@@ -61,7 +61,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 - [ ] **Jota-Joti 2026** (`/eventos/joti-2026`): **el evento ya pasó** (16-18 de octubre de 2026). Hay que decidir si la página se queda como crónica, se retira o se prepara la de 2027. Nunca llegaron el JID del grupo ni el enlace de registro
 
 ### Bloque C — Dinámico (P1)
-- [x] **Noticias**: sin página propia; las tres últimas salen en la portada, con su texto desplegable. La de Medinaceli es un ejemplo inventado: **hay que sustituirla o borrarla antes de lanzar**
+- [x] **Noticias**: sin página propia; las tres últimas salen en la portada, con su texto desplegable. Si no hay ninguna noticia, la sección no sale
 - [x] **Calendario** (`/eventos`): lista de próximos y celebrados, separados solos por la fecha
 - [x] **Documentos**: plantillas por categoría y, al final, «Fotos» con los álbumes de Google Drive
 
