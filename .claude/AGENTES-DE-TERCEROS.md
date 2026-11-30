@@ -1,11 +1,12 @@
 # Agentes de terceros
 
-`agents/code-reviewer.md` y `agents/prompt-engineer.md` proceden de
+`agents/code-reviewer.md`, `agents/prompt-engineer.md` y `agents/deployment-engineer.md` proceden de
 <https://github.com/davila7/claude-code-templates> (commit `e8de06216e8c4a0a068743c0090731f3504f9d5f`),
 en `cli-tool/components/agents/`.
 
 Cambios en `code-reviewer.md`: sin las herramientas `Write` y `Edit`, y con la sección final «Reglas de este proyecto».
 `prompt-engineer.md` está sin cambios.
+`deployment-engineer.md` conserva sus herramientas y añade la sección final «Reglas de este proyecto».
 
 ## Licencia del original
 
