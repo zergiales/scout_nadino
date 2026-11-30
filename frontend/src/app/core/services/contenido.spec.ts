@@ -62,7 +62,7 @@ describe('Servicios de contenido', () => {
   it('EventosService: lee las fechas del Jota-Joti como AAAA-MM-DD', () => {
     const joti = TestBed.inject(EventosService)
       .todos()
-      .find((e) => e.slug === 'joti-2026');
+      .find((e) => e.slug === '2026-10-16-joti-2026');
 
     expect(joti).toMatchObject({ inicio: '2026-10-16', fin: '2026-10-18', ramas: [] });
   });
