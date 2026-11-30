@@ -1,0 +1,73 @@
+# QA temporal de la PR 19. Rama auxiliar: no integrar. Sin secretos ni despliegues.
+name: QA aux 19
+on:
+  push:
+    branches: [aux/qa-19]
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: El producto es el de la PR
+        run: git diff --stat af6d18ea53375bc101a35a4ea109f0b188d7fda7 HEAD
+      - run: npm ci
+      - name: Tests de la PR
+        continue-on-error: true
+        run: npm test -- --run
+      - name: Build PR y Develop
+        run: |
+          npm run build
+          cp -r dist/analog/public /tmp/pr
+          git worktree add "$RUNNER_TEMP/base" 98c3d41d59d1c611210e1f3d76c1d36a3025bb1c
+          (cd "$RUNNER_TEMP/base/frontend" && npm ci && npm run build)
+          cp -r "$RUNNER_TEMP/base/frontend/dist/analog/public" /tmp/develop
+      - name: HTML prerenderizado contra Develop puro
+        continue-on-error: true
+        run: node qa/comparar.mjs /tmp/develop /tmp/pr
+      - name: Herramientas
+        run: npm install --prefix "$RUNNER_TEMP/a11y" --no-audit --no-fund axe-core@4.11.4 puppeteer-core@24.43.1
+      - name: Navegador - texto hidratado, teclado, 320 y zoom
+        continue-on-error: true
+        run: |
+          npx vite preview --outDir /tmp/pr --port 4173 --strictPort > /tmp/pr.log 2>&1 &
+          npx vite preview --outDir /tmp/develop --port 4174 --strictPort > /tmp/dev.log 2>&1 &
+          for p in 4173 4174; do curl -sf --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:$p/; done
+          export HERRAMIENTAS="$RUNNER_TEMP/a11y"
+          echo "##### HIDRATADO"; timeout 300 node qa/hidratado.mjs http://localhost:4174 http://localhost:4173 || echo "FALLO hidratado $?"
+          echo "##### TECLADO PR"; timeout 600 node qa/teclado.mjs http://localhost:4173 || echo "FALLO teclado $?"
+      - name: Enlaces mal escritos
+        continue-on-error: true
+        run: |
+          cp qa/enlaces.qaspec.ts src/app/qa-enlaces.spec.ts
+          npx vitest --run src/app/qa-enlaces.spec.ts
+          rm src/app/qa-enlaces.spec.ts
+      - name: Los tests nuevos fallan cuando deben
+        continue-on-error: true
+        run: bash qa/mutaciones.sh "$RUNNER_TEMP/base"
+      - name: Casos límite de contenido
+        continue-on-error: true
+        run: node qa/escenarios.mjs
+      - name: axe con contenido roto
+        continue-on-error: true
+        run: HERRAMIENTAS="$RUNNER_TEMP/a11y" timeout 300 node qa/axe-esc.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: qa-capturas
+          path: frontend/qa-capturas/
+          if-no-files-found: ignore
+          retention-days: 7
