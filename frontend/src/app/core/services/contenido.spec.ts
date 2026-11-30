@@ -253,8 +253,13 @@ describe('Servicios de contenido', () => {
       import: 'default',
       eager: true,
     }) as Record<string, string>;
-    const { readFileSync } = await import('node:fs');
-    const yaml = readFileSync('public/backoffice/config.yml', 'utf8');
+    const [yaml] = Object.values(
+      import.meta.glob('/public/backoffice/config.yml', {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+      }) as Record<string, string>,
+    );
     // front-matter ya trae un lector de YAML: así no hace falta otro.
     const config = frontMatter<{ collections: Coleccion[] }>(`---\n${yaml}\n---\n`).attributes;
     const coleccion = config.collections.find((c) => c.name === 'paginas')!;
