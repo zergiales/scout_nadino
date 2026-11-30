@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
+import { ANYO_FUNDACION, HORARIO_REUNIONES } from '../grupo';
+import { SLUGS_LEGALES } from '../models/pagina';
 import { AlbumesService } from './albumes.service';
 import { fecha } from './contenido';
 import { DocumentosService } from './documentos.service';
 import { EventosService } from './eventos.service';
 import { NoticiasService, fotoDePortada } from './noticias.service';
+import { PaginasService } from './paginas.service';
 import { SeccionesService } from './secciones.service';
 
 /*
@@ -63,6 +66,45 @@ vi.mock('@analogjs/content', async () => {
     injectContentFilesMap: () => mapa,
   };
 });
+
+interface Campo {
+  name: string;
+  widget: string;
+  fields?: Campo[];
+  options?: { value: string }[];
+}
+
+interface Coleccion {
+  name: string;
+  files?: { file: string; fields: Campo[] }[];
+}
+
+function compararCampos(campos: Campo[], datos: Record<string, unknown>, ruta: string): void {
+  expect(Object.keys(datos).sort(), ruta).toEqual(campos.map((c) => c.name).sort());
+  for (const campo of campos) {
+    const valor = datos[campo.name];
+    const donde = `${ruta} → ${campo.name}`;
+    if (campo.widget === 'object') {
+      compararCampos(campo.fields!, valor as Record<string, unknown>, donde);
+    } else if (campo.widget === 'list') {
+      for (const elemento of valor as unknown[]) {
+        if (campo.fields) {
+          compararCampos(campo.fields, elemento as Record<string, unknown>, donde);
+        } else {
+          expect(typeof elemento, donde).toBe('string');
+        }
+      }
+    } else {
+      expect(typeof valor, donde).toBe('string');
+      if (campo.options) {
+        expect(
+          campo.options.map((o) => o.value),
+          donde,
+        ).toContain(valor);
+      }
+    }
+  }
+}
 
 describe('Servicios de contenido', () => {
   it('SeccionesService: las cinco ramas, en orden de edad y con su token de color', () => {
@@ -159,6 +201,70 @@ describe('Servicios de contenido', () => {
     for (const album of albumes) {
       expect(album.titulo).not.toBe('');
       expect(album.enlace).toMatch(/^https:\/\//);
+    }
+  });
+
+  /** Rutas («portada.joti.titulo») de lo que se haya quedado vacío. */
+  function huecos(valor: unknown, ruta: string): string[] {
+    if (typeof valor === 'string') return valor === '' ? [ruta] : [];
+    const hijos = Object.entries(valor as object);
+    if (hijos.length === 0) return [ruta];
+    return hijos.flatMap(([clave, hijo]) => huecos(hijo, `${ruta}.${clave}`));
+  }
+
+  function paginas() {
+    const servicio = TestBed.inject(PaginasService);
+    return {
+      portada: servicio.portada(),
+      conocenos: servicio.conocenos(),
+      contacto: servicio.contacto(),
+      preinscripcion: servicio.preinscripcion(),
+      joti2026: servicio.joti2026(),
+      ...Object.fromEntries(SLUGS_LEGALES.map((slug) => [slug, servicio.legal(slug)()])),
+    };
+  }
+
+  it('PaginasService: ninguna página tiene un texto o una lista vacíos', () => {
+    expect(huecos(paginas(), 'paginas')).toEqual([]);
+  });
+
+  it('PaginasService: pone los datos del grupo y no deja marcas sin sustituir', () => {
+    const todas = paginas();
+
+    expect(todas.portada.intro).toContain(`desde ${ANYO_FUNDACION},`);
+    expect(todas.portada.intro).toContain(HORARIO_REUNIONES);
+    expect(JSON.stringify(todas)).not.toMatch(/\{[A-Za-z]+\}/);
+  });
+
+  it('PaginasService: los enlaces de las páginas son https', () => {
+    const { portada, joti2026 } = paginas();
+
+    for (const { url } of [...portada.joti.modalidades, ...joti2026.cierre.enlaces]) {
+      expect(url).toMatch(/^https:\/\//);
+    }
+  });
+
+  it('Backoffice: cada página tiene en config.yml los mismos campos que su .md', async () => {
+    // Sveltia solo guarda los campos que conoce: uno que falte en config.yml
+    // se perdería al editar la página.
+    const frontMatter = (await import('front-matter')).default;
+    const ficheros = import.meta.glob('/src/content/paginas/*.md', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+    const { readFileSync } = await import('node:fs');
+    const yaml = readFileSync('public/backoffice/config.yml', 'utf8');
+    // front-matter ya trae un lector de YAML: así no hace falta otro.
+    const config = frontMatter<{ collections: Coleccion[] }>(`---\n${yaml}\n---\n`).attributes;
+    const coleccion = config.collections.find((c) => c.name === 'paginas')!;
+
+    expect(coleccion.files!.map((f) => f.file.replace(/^frontend/, '')).sort()).toEqual(
+      Object.keys(ficheros).sort(),
+    );
+    for (const { file, fields } of coleccion.files!) {
+      const datos = frontMatter(ficheros[file.replace(/^frontend/, '')]).attributes;
+      compararCampos(fields, datos as Record<string, unknown>, file);
     }
   });
 

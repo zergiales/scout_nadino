@@ -55,6 +55,20 @@ export function lista(valor: unknown): string[] {
   return Array.isArray(valor) ? valor.map(texto).filter(Boolean) : [];
 }
 
+/** Un grupo de campos anidado; vacío si falta o no es un objeto. */
+export function objeto(valor: unknown): Frontmatter {
+  return valor !== null && typeof valor === 'object' && !Array.isArray(valor)
+    ? (valor as Frontmatter)
+    : {};
+}
+
+/** Una lista de grupos de campos. Los elementos vacíos se descartan. */
+export function objetos(valor: unknown): Frontmatter[] {
+  return Array.isArray(valor)
+    ? valor.map(objeto).filter((elemento) => Object.keys(elemento).length > 0)
+    : [];
+}
+
 /**
  * Fecha AAAA-MM-DD. El YAML convierte `2026-10-16` sin comillas en un Date
  * (a medianoche UTC), y el CMS puede escribirla de las dos formas.

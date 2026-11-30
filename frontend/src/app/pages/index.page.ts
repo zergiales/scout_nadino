@@ -2,9 +2,10 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RouteMeta } from '@analogjs/router';
 
-import { ANYO_FUNDACION, HORARIO_REUNIONES } from '../core/grupo';
+import { IconoModalidad } from '../core/models/pagina';
 import { Noticia } from '../core/models/noticia';
 import { NoticiasService } from '../core/services/noticias.service';
+import { PaginasService } from '../core/services/paginas.service';
 import { SeccionesService } from '../core/services/secciones.service';
 import { MapaConexiones } from '../shared/ui/mapa-conexiones';
 
@@ -13,9 +14,7 @@ export const routeMeta: RouteMeta = {
 };
 
 /**
- * Portada. El texto de abajo es provisional y escrito a mano: la portada real
- * (Bloque A) toma su contenido de `src/content` a través de un servicio de
- * `core/services`, nunca leyéndolo aquí.
+ * Portada. Los textos vienen de `src/content/paginas/portada.md`.
  *
  * Orden: portada con foto → noticias → inscripciones abiertas → Jota-Joti → secciones →
  * llamada final a la preinscripción.
@@ -29,6 +28,7 @@ export const routeMeta: RouteMeta = {
   selector: 'app-home',
   imports: [RouterLink, MapaConexiones],
   template: `
+    @let p = pagina();
     <!-- Portada -->
     <section class="relative isolate pt-4 sm:pt-8">
       <div aria-hidden="true">
@@ -44,12 +44,10 @@ export const routeMeta: RouteMeta = {
       </div>
 
       <h1 class="m-0 text-4xl font-extrabold text-marca sm:text-6xl">
-        Grupo Scout Nadino
+        {{ p.titulo }}
       </h1>
       <p class="mt-4 max-w-2xl text-lg text-tinta-suave sm:text-xl">
-        Scouts en Azuqueca de Henares desde {{ anyoFundacion }}, para chicos y
-        chicas de 6 a 21 años. Nos vemos {{ horario }} en la parroquia de la
-        Santa Cruz.
+        {{ p.intro }}
       </p>
 
       <p class="mt-8 flex flex-wrap gap-3">
@@ -57,7 +55,7 @@ export const routeMeta: RouteMeta = {
           routerLink="/preinscripcion"
           class="rounded-lg bg-marca px-5 py-3 font-bold text-sobre-marca no-underline shadow-lg shadow-marca/25 transition hover:bg-marca-oscuro motion-safe:hover:-translate-y-0.5"
         >
-          Quiero apuntar a mi hijo o hija
+          {{ p.botonInscripcion }}
         </a>
         <!-- Al pasar el ratón: el morado rellena el botón de izquierda a
              derecha y entra una flecha. -->
@@ -65,7 +63,7 @@ export const routeMeta: RouteMeta = {
           routerLink="/conocenos"
           class="group relative isolate inline-flex items-center gap-2 overflow-hidden rounded-lg border-2 border-marca bg-superficie/50 px-5 py-3 font-bold text-marca no-underline backdrop-blur-md transition-colors duration-500 ease-suave before:absolute before:inset-0 before:-z-10 before:origin-left before:scale-x-0 before:bg-marca before:transition-transform before:duration-500 before:ease-suave hover:text-sobre-marca hover:before:scale-x-100"
         >
-          Conócenos
+          {{ p.botonConocenos }}
           <svg
             viewBox="0 0 24 24"
             class="h-5 w-5 fill-none stroke-current transition-transform duration-500 ease-suave motion-safe:group-hover:translate-x-1"
@@ -112,7 +110,7 @@ export const routeMeta: RouteMeta = {
     @if (noticias().length > 0) {
       <section aria-labelledby="titulo-noticias" class="relative isolate mt-16">
         <h2 id="titulo-noticias" class="m-0 text-3xl font-extrabold text-marca">
-          Últimas noticias
+          {{ p.noticias.titulo }}
         </h2>
 
         <!-- items-start: al desplegar una noticia, las de al lado no se
@@ -206,20 +204,19 @@ export const routeMeta: RouteMeta = {
           <p
             class="m-0 inline-block rounded-full bg-marca px-3 py-1 text-sm font-bold text-sobre-marca"
           >
-            Ronda 2026-2027
+            {{ p.inscripciones.etiqueta }}
           </p>
           <h2
             id="titulo-inscripciones"
             class="mt-4 mb-0 text-3xl font-extrabold text-marca sm:text-4xl"
           >
-            ¡Abrimos inscripciones!
+            {{ p.inscripciones.titulo }}
           </h2>
           <p class="mt-3 max-w-xl text-lg text-tinta-suave">
-            Ya puedes hacer la preinscripción para la ronda 2026-2027. Es un
-            formulario corto y solo pide los datos imprescindibles.
+            {{ p.inscripciones.texto }}
           </p>
           <ul class="mt-4 mb-0 grid list-none gap-2 p-0 font-semibold text-tinta">
-            @for (punto of puntosInscripcion; track punto) {
+            @for (punto of p.inscripciones.puntos; track $index) {
               <li class="flex items-center gap-2">
                 <svg
                   viewBox="0 0 24 24"
@@ -242,7 +239,7 @@ export const routeMeta: RouteMeta = {
           routerLink="/preinscripcion"
           class="justify-self-start rounded-lg bg-marca px-6 py-4 text-lg font-bold text-sobre-marca no-underline shadow-lg shadow-marca/25 transition hover:bg-marca-oscuro md:justify-self-end motion-safe:hover:-translate-y-0.5"
         >
-          Hacer la preinscripción
+          {{ p.inscripciones.boton }}
         </a>
       </div>
     </section>
@@ -256,22 +253,20 @@ export const routeMeta: RouteMeta = {
         <p
           class="m-0 inline-block rounded-full bg-marca-suave px-3 py-1 text-sm font-bold text-marca"
         >
-          16, 17 y 18 de octubre de 2026
+          {{ p.joti.fechas }}
         </p>
         <h2
           id="titulo-joti"
           class="mt-4 mb-0 text-3xl font-extrabold text-marca"
         >
-          Así fue el Jota-Joti 2026
+          {{ p.joti.titulo }}
         </h2>
         <p class="mt-3 text-lg text-tinta-suave">
-          Durante un fin de semana, scouts de todo el mundo se conectaron entre
-          ellos por radio y por internet en la actividad scout más grande del
-          año.
+          {{ p.joti.texto }}
         </p>
         <!-- Cada tarjeta lleva a la página oficial de su modalidad. -->
         <ul class="mt-4 grid list-none gap-3 p-0">
-          @for (modalidad of modalidades; track modalidad.url) {
+          @for (modalidad of p.joti.modalidades; track $index) {
             <li>
               <a
                 [href]="modalidad.url"
@@ -290,7 +285,7 @@ export const routeMeta: RouteMeta = {
                     aria-hidden="true"
                     focusable="false"
                   >
-                    @for (d of modalidad.icono; track $index) {
+                    @for (d of trazos(modalidad.icono); track $index) {
                       <path [attr.d]="d" />
                     }
                   </svg>
@@ -324,7 +319,7 @@ export const routeMeta: RouteMeta = {
         </ul>
         <p class="mt-6">
           <a routerLink="/eventos/joti-2026" class="font-bold text-marca">
-            Todo sobre el Jota-Joti 2026
+            {{ p.joti.enlace }}
           </a>
         </p>
       </div>
@@ -357,11 +352,10 @@ export const routeMeta: RouteMeta = {
       </div>
 
       <h2 id="titulo-secciones" class="m-0 text-3xl font-extrabold text-marca">
-        Nuestras ramas
+        {{ p.ramas.titulo }}
       </h2>
       <p class="mt-2 text-tinta-suave">
-        Cada edad tiene su rama. Las edades son orientativas y están
-        pendientes de confirmar con el kraal.
+        {{ p.ramas.texto }}
       </p>
 
       <!--
@@ -406,7 +400,7 @@ export const routeMeta: RouteMeta = {
 
       <p class="mt-6">
         <a routerLink="/ramas" class="font-bold text-marca">
-          Ver todas las ramas
+          {{ p.ramas.enlace }}
         </a>
       </p>
     </section>
@@ -421,55 +415,41 @@ export const routeMeta: RouteMeta = {
         class="rounded-3xl border border-superficie/70 bg-superficie/50 px-6 py-12 text-center shadow-xl shadow-marca/10 backdrop-blur-xl"
       >
         <h2 id="titulo-unete" class="m-0 text-3xl font-extrabold text-marca">
-          ¿Os unís a la aventura?
+          {{ p.llamada.titulo }}
         </h2>
         <p class="mx-auto mt-3 max-w-xl text-lg text-tinta-suave">
-          Haz la preinscripción de la ronda 2026-2027 y empieza a formar parte
-          del grupo.
+          {{ p.llamada.texto }}
         </p>
         <a
           routerLink="/preinscripcion"
           class="mt-6 inline-block rounded-lg bg-marca px-8 py-4 text-lg font-bold text-sobre-marca no-underline shadow-lg shadow-marca/30 transition hover:bg-marca-oscuro motion-safe:hover:-translate-y-0.5"
         >
-          Hacer la preinscripción
+          {{ p.llamada.boton }}
         </a>
       </div>
     </section>
   `,
 })
 export default class HomePage {
-  protected readonly anyoFundacion = ANYO_FUNDACION;
-  protected readonly horario = HORARIO_REUNIONES;
+  protected readonly pagina = inject(PaginasService).portada;
 
   // Iconos con el trazo de Lucide (ISC).
-  protected readonly modalidades = [
-    {
-      titulo: 'JOTA · por radio',
-      texto: 'Jamboree On The Air: contactos por radioafición.',
-      url: 'https://www.jotajoti.info/jota',
-      icono: [
-        'M4.9 16.1C1 12.2 1 5.8 4.9 1.9',
-        'M7.8 4.7a6.14 6.14 0 0 0-.8 7.5',
-        'M16.2 4.8c2 2 2.26 5.11.8 7.47',
-        'M19.1 1.9a9.96 9.96 0 0 1 0 14.1',
-        'M9.5 18h5',
-        'm8 22 4-11 4 11',
-        'M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
-      ],
-    },
-    {
-      titulo: 'JOTI · por internet',
-      texto: 'Jamboree On The Internet: chat con grupos de otros países.',
-      url: 'https://www.jotajoti.info/joti',
-      icono: ['M7.9 20A9 9 0 1 0 4 16.1L2 22Z', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
-    },
-  ];
+  private readonly iconos: Record<IconoModalidad, string[]> = {
+    radio: [
+      'M4.9 16.1C1 12.2 1 5.8 4.9 1.9',
+      'M7.8 4.7a6.14 6.14 0 0 0-.8 7.5',
+      'M16.2 4.8c2 2 2.26 5.11.8 7.47',
+      'M19.1 1.9a9.96 9.96 0 0 1 0 14.1',
+      'M9.5 18h5',
+      'm8 22 4-11 4 11',
+      'M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
+    ],
+    internet: ['M7.9 20A9 9 0 1 0 4 16.1L2 22Z', 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
+  };
 
-  protected readonly puntosInscripcion = [
-    'Para chicos y chicas de 6 a 21 años',
-    'Cinco ramas según la edad',
-    'Sin compromiso: es una preinscripción',
-  ];
+  protected trazos(icono: IconoModalidad | ''): string[] {
+    return icono ? this.iconos[icono] : [];
+  }
 
   private readonly seccionesService = inject(SeccionesService);
   protected readonly secciones = this.seccionesService.todas;

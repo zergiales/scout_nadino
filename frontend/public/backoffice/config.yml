@@ -228,3 +228,270 @@ collections:
         name: queHacen
         widget: list
         field: { label: Actividad, name: actividad, widget: string }
+
+  - name: paginas
+    label: Páginas
+    label_singular: Página
+    description: >-
+      Los textos de las páginas fijas. Escribe {horario} o {anyoFundacion} donde
+      quieras que salgan el horario de reuniones o el año de fundación.
+    files:
+      - label: Portada
+        name: portada
+        file: frontend/src/content/paginas/portada.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Entradilla, name: intro, widget: text, hint: '{horario} y {anyoFundacion} se cambian solos por el horario de reuniones y el año de fundación.' }
+          - { label: Botón de preinscripción, name: botonInscripcion, widget: string }
+          - { label: Botón de Conócenos, name: botonConocenos, widget: string }
+          - label: Noticias
+            name: noticias
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+          - label: Inscripciones
+            name: inscripciones
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - { label: Texto, name: texto, widget: text }
+              - { label: Etiqueta, name: etiqueta, widget: string }
+              - label: Puntos
+                name: puntos
+                widget: list
+                field: { label: Punto, name: punto, widget: string }
+              - { label: Botón, name: boton, widget: string }
+          - label: Jota-Joti
+            name: joti
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - { label: Texto, name: texto, widget: text }
+              - { label: Fechas, name: fechas, widget: string }
+              - label: Modalidades
+                name: modalidades
+                widget: list
+                fields:
+                  - label: Icono
+                    name: icono
+                    widget: select
+                    options:
+                      - { label: Radio, value: radio }
+                      - { label: Internet, value: internet }
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+                  - label: Dirección web
+                    name: url
+                    widget: string
+                    pattern: ['^https://', 'Tiene que ser un enlace que empiece por https://']
+              - { label: Texto del enlace a la página, name: enlace, widget: string }
+          - label: Ramas
+            name: ramas
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - { label: Texto, name: texto, widget: text }
+              - { label: Texto del enlace, name: enlace, widget: string }
+          - label: Llamada final
+            name: llamada
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - { label: Texto, name: texto, widget: text }
+              - { label: Botón, name: boton, widget: string }
+      - label: Conócenos
+        name: conocenos
+        file: frontend/src/content/paginas/conocenos.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Entradilla, name: intro, widget: text, hint: '{horario} y {anyoFundacion} se cambian solos por el horario de reuniones y el año de fundación.' }
+          - label: Método scout
+            name: metodo
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - { label: Texto, name: texto, widget: text }
+              - label: Ideas
+                name: ideas
+                widget: list
+                fields:
+                  - label: Icono
+                    name: icono
+                    widget: select
+                    options:
+                      - { label: Aprender haciendo, value: hacer }
+                      - { label: Equipos, value: equipos }
+                      - { label: Naturaleza, value: naturaleza }
+                      - { label: Valores, value: valores }
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+          - label: El grupo
+            name: grupo
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - label: A qué pertenecemos
+                name: asociacion
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+              - label: Dónde nos reunimos
+                name: reuniones
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+                  - { label: Texto del enlace a Contacto, name: enlace, widget: string }
+              - label: Historia
+                name: historia
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+              - label: El kraal
+                name: kraal
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+          - label: Siguiente paso
+            name: siguiente
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string, hint: 'No se ve: lo anuncia el lector de pantalla.' }
+              - label: Tarjeta de las ramas
+                name: ramas
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+              - label: Tarjeta de preinscripción
+                name: preinscripcion
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+      - label: Contacto
+        name: contacto
+        file: frontend/src/content/paginas/contacto.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Entradilla, name: intro, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - label: Datos de contacto
+            name: datos
+            widget: object
+            fields:
+              - label: Dirección
+                name: direccion
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - label: Líneas de la dirección
+                    name: lineas
+                    widget: list
+                    hint: 'Si cambia el local, hay que cambiar también el mapa, que está en el código.'
+                    field: { label: Línea, name: linea, widget: string }
+              - label: Correo
+                name: correo
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+              - label: Reuniones
+                name: reuniones
+                widget: object
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+          - label: Mapa
+            name: mapa
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string, hint: 'No se ve: lo anuncia el lector de pantalla.' }
+              - { label: Texto del enlace, name: enlace, widget: string }
+          - label: Según lo que necesites
+            name: necesidades
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - label: Casos
+                name: casos
+                widget: list
+                fields:
+                  - { label: Pregunta, name: pregunta, widget: string }
+                  - { label: Respuesta, name: respuesta, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+      - label: Preinscripción
+        name: preinscripcion
+        file: frontend/src/content/paginas/preinscripcion.md
+        fields:
+          - { label: Etiqueta, name: etiqueta, widget: string }
+          - { label: Título, name: titulo, widget: string }
+          - { label: Entradilla, name: intro, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - label: Cómo funciona
+            name: pasos
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - label: Pasos
+                name: lista
+                widget: list
+                fields:
+                  - { label: Título, name: titulo, widget: string }
+                  - { label: Texto, name: texto, widget: text }
+              - { label: Nota sobre los datos, name: nota, widget: text }
+      - label: Jota-Joti 2026
+        name: joti-2026
+        file: frontend/src/content/paginas/joti-2026.md
+        fields:
+          - { label: Fechas, name: fechas, widget: string }
+          - { label: Título, name: titulo, widget: string }
+          - { label: Entradilla, name: intro, widget: text }
+          - label: Apartados
+            name: apartados
+            widget: list
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - label: Párrafos
+                name: parrafos
+                widget: list
+                hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.'
+                field: { label: Párrafo, name: parrafo, widget: text }
+          - label: Cierre
+            name: cierre
+            widget: object
+            fields:
+              - { label: Título, name: titulo, widget: string }
+              - { label: Texto, name: texto, widget: text }
+              - label: Enlaces
+                name: enlaces
+                widget: list
+                fields:
+                  - { label: Texto, name: titulo, widget: string }
+                  - label: Dirección web
+                    name: url
+                    widget: string
+                    pattern: ['^https://', 'Tiene que ser un enlace que empiece por https://']
+              - { label: Botón de preinscripción, name: boton, widget: string }
+      - label: Aviso legal
+        name: aviso-legal
+        file: frontend/src/content/paginas/aviso-legal.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+      - label: Privacidad
+        name: privacidad
+        file: frontend/src/content/paginas/privacidad.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+      - label: Cookies
+        name: cookies
+        file: frontend/src/content/paginas/cookies.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+      - label: Accesibilidad
+        name: accesibilidad
+        file: frontend/src/content/paginas/accesibilidad.md
+        fields:
+          - { label: Título, name: titulo, widget: string }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
