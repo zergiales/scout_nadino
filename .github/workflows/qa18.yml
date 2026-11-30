@@ -1,0 +1,102 @@
+# AUXILIAR de QA para la PR #18 (+ #16). No integrar. Sin secretos, sin publicar.
+name: QA aux 18
+on:
+  push:
+    branches: [aux/qa-18]
+permissions:
+  contents: read
+
+jobs:
+  combinada:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: ./qa/preparar.sh
+      - name: Validar y construir
+        working-directory: despliegue
+        run: |
+          docker compose -f compose.prod.yaml run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker compose -f compose.prod.yaml -f compose.build.yaml build
+      - name: comprobar.sh original
+        run: despliegue/pruebas/comprobar.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: '24' }
+      - name: navegador.mjs original
+        working-directory: despliegue
+        run: |
+          npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
+          HERRAMIENTAS="$RUNNER_TEMP/navegador" node pruebas/navegador.mjs https://localhost
+      - name: Comprobaciones extra
+        if: always()
+        run: qa/extra.sh
+
+  pruebas-codigo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with: { distribution: temurin, java-version: '25' }
+      - name: mvnw verify
+        working-directory: backend/auth-service
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: '24' }
+      - name: frontend
+        if: always()
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm test -- --run
+
+  readme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: qa/readme.sh
+
+  mutacion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [sin-solo-lectura, sin-endurecimiento, web-ve-auth, postgres-publica, sin-persistencia, web-root, clave-en-entorno, caddy-depende, web-con-salida, sin-assets, csp-estricta, mapa-bloqueado]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: ./qa/preparar.sh
+      - name: Construir
+        working-directory: despliegue
+        run: docker compose -f compose.prod.yaml -f compose.build.yaml build
+      - run: python3 qa/mutar.py ${{ matrix.m }} && git diff --stat
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: '24' }
+      - name: Pasar las pruebas de la PR sobre la mutacion
+        env:
+          M: ${{ matrix.m }}
+        run: |
+          cd despliegue
+          case "$M" in
+            sin-assets|csp-estricta|mapa-bloqueado)
+              docker compose -f compose.prod.yaml up -d --wait --wait-timeout 240
+              npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
+              HERRAMIENTAS="$RUNNER_TEMP/navegador" node pruebas/navegador.mjs https://localhost > /tmp/s.log 2>&1; n=$?
+              cat /tmp/s.log; echo "RESULTADO $M navegador.mjs exit=$n"
+              if [ "$M" = sin-assets ]; then
+                ./pruebas/comprobar.sh > /tmp/c.log 2>&1; k=$?; grep -E 'FALLO|correctas' /tmp/c.log; echo "RESULTADO $M comprobar.sh exit=$k"
+              fi ;;
+            *)
+              set +e; ./pruebas/comprobar.sh > /tmp/c.log 2>&1; k=$?; set -e
+              tail -40 /tmp/c.log; echo "RESULTADO $M comprobar.sh exit=$k $(grep -E 'FALLO:' /tmp/c.log | head -1)"
+              for s in postgres web auth-service; do
+                id=$(docker compose -f compose.prod.yaml ps -q $s)
+                [ -z "$id" ] || docker inspect -f "EVIDENCIA $s ro={{.HostConfig.ReadonlyRootfs}} capdrop={{.HostConfig.CapDrop}} bindings={{json .HostConfig.PortBindings}} ports={{json .NetworkSettings.Ports}}" $id
+              done
+              if [ "$M" = web-ve-auth ]; then
+                docker compose -f compose.prod.yaml exec -T web sh -c 'getent hosts auth-service; echo "EVIDENCIA getent auth=$?"; getent hosts auth-service postgres; echo "EVIDENCIA getent ambos=$?"'
+              fi ;;
+          esac
