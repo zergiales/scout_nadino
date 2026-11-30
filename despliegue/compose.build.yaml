@@ -1,0 +1,10 @@
+# Construye las imágenes desde el repositorio, para el CI y para probar en un
+# equipo propio mientras no se publiquen en ghcr.io. El servidor no compila
+# (ADR-0005).
+#
+#   docker compose -f compose.prod.yaml -f compose.build.yaml build
+services:
+  web:
+    build: ../frontend
+  auth-service:
+    build: ../backend/auth-service

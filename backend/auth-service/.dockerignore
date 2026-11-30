@@ -1,0 +1,10 @@
+# Lo que no entra en la imagen del servicio.
+target
+.idea
+.vscode
+*.iml
+.env*
+compose.yaml
+HELP.md
+Dockerfile
+.dockerignore

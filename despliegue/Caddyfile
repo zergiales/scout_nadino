@@ -1,0 +1,67 @@
+# Entrada desde internet (ADR-0005). Se copia a mano al servidor: nunca se
+# actualiza solo.
+{
+	# Dentro del contenedor se usan puertos altos para no necesitar permisos;
+	# el Compose publica 80 -> 8080 y 443 -> 8443.
+	http_port 8080
+	https_port 8443
+	admin off
+	persist_config off
+	servers {
+		# Sin HTTP/3: solo se abren puertos TCP en el router.
+		protocols h1 h2
+	}
+}
+
+# Comprobación de salud del contenedor. Este puerto no se publica.
+http://:2000 {
+	respond 200
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+
+	header {
+		# Sin includeSubDomains (ADR-0005). 30 días mientras se estrena.
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-Via
+	}
+
+	# Política de seguridad de contenido. «+» añade una cabecera sin pisar la de
+	# la imagen «web», que limita los scripts en línea a sus huellas; el
+	# navegador exige cumplir las dos. Esta fija desde qué sitios se puede
+	# cargar y conectar, y no cambia sola.
+	@publica not path /backoffice /backoffice/* /api/* /cms/*
+	header @publica +Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+	# El backoffice carga Sveltia desde unpkg.com (con su huella en la página) y
+	# habla con GitHub. Falta probarlo con una sesión real.
+	@backoffice path /backoffice /backoffice/*
+	header @backoffice +Content-Security-Policy "default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' blob: data: https://*.githubusercontent.com; media-src 'self' blob:; connect-src 'self' blob: data: https://unpkg.com https://api.github.com https://www.githubstatus.com; frame-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+	# Estado del servicio, sin detalles. /actuator no se publica.
+	handle /api/salud {
+		rewrite * /actuator/health
+		reverse_proxy auth-service:8080
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy auth-service:8080
+	}
+
+	handle /cms/* {
+		reverse_proxy auth-service:8080
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+}
