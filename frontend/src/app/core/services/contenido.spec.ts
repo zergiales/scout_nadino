@@ -15,15 +15,29 @@ import { SeccionesService } from './secciones.service';
   sustituyen injectContentFiles e injectContentFilesMap por unas que leen
   los mismos .md con las mismas librerías que usa Analog (front-matter para
   la cabecera, marked para el cuerpo) y en el mismo formato de salida.
+
+  Puede no haber ninguna noticia publicada, así que se añade una que solo
+  existe en memoria, para probar el servicio sin depender del contenido.
 */
 vi.mock('@analogjs/content', async () => {
   const frontMatter = (await import('front-matter')).default;
   const { marked } = await import('marked');
-  const ficheros = import.meta.glob('/src/content/**/*.md', {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  }) as Record<string, string>;
+  const ficheros: Record<string, string> = {
+    ...(import.meta.glob('/src/content/**/*.md', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>),
+    '/src/content/noticias/2000-01-01-noticia-de-test.md': [
+      '---',
+      "titulo: 'Noticia de test'",
+      "fecha: '2000-01-01'",
+      "resumen: 'Solo existe en este test.'",
+      '---',
+      '',
+      'Texto con **negrita**.',
+    ].join('\n'),
+  };
   const lista = Object.entries(ficheros).map(([filename, bruto]) => ({
     filename,
     slug: filename.split('/').pop()!.replace(/\.md$/, ''),
@@ -119,10 +133,10 @@ describe('Servicios de contenido', () => {
 
   it('NoticiasService: carga el texto completo ya en HTML, sin el frontmatter', async () => {
     const servicio = TestBed.inject(NoticiasService);
-    const slug = '2026-10-11-acampada-medinaceli';
+    const slug = '2000-01-01-noticia-de-test';
 
     await vi.waitFor(() => expect(servicio.cuerpo(slug)).not.toBe(''));
-    expect(servicio.cuerpo(slug)).toContain('<strong>ruta hasta el arco romano</strong>');
+    expect(servicio.cuerpo(slug)).toContain('<strong>negrita</strong>');
     expect(servicio.cuerpo(slug)).not.toContain('titulo:');
     expect(servicio.cuerpo('no-existe')).toBe('');
   });

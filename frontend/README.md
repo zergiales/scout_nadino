@@ -42,7 +42,7 @@ En `vite.config.ts`:
 - **Tokens provisionales** en `src/styles.css`: elegidos solo para cumplir contraste. Los oficiales del grupo están pendientes del kraal (tarea 0.2).
 - Un componente en `shared/ui/`: `mapa-conexiones` (la ilustración del Jota-Joti).
 - **`core/models`** (`Seccion`, `Evento`, `Documento`, `Noticia`) y **`core/services`** (`SeccionesService`, `EventosService`, `DocumentosService`, `NoticiasService`). Leen `src/content/` a través de `core/services/contenido.ts`.
-- **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica) y `noticias/` (una de ejemplo, Medinaceli, inventada).
+- **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica) y `noticias/` (vacía: sin noticias, la sección no sale en la portada).
 
 **Deuda consciente:** Conócenos, Contacto, Preinscripción, Jota-Joti y los legales todavía llevan el texto escrito a mano dentro del componente. Eso contradice la regla 1 de más abajo, y es temporal: se mueve a `src/content` con el mismo patrón que las ramas. Las páginas no lo avisan a la vista, así que no des una página por terminada solo porque lo parezca.
 
