@@ -59,7 +59,14 @@ export class App {
     { initialValue: this.router.url },
   );
 
-  protected readonly destinoSalto = computed(() => `${this.url().split('#')[0]}#contenido`);
+  /*
+    Con barra final («/ramas/#contenido»): es como se sirve cada página
+    prerenderizada (ramas/index.html), así que sin JavaScript es un salto
+    dentro de la misma página, sin volver a cargarla.
+  */
+  protected readonly destinoSalto = computed(
+    () => `${this.url().split('#')[0].replace(/^([^?]*?)\/?(\?|$)/, '$1/$2')}#contenido`,
+  );
 
   protected saltar(evento: MouseEvent, contenido: HTMLElement): void {
     // Con Ctrl, Mayús, etc. se abre en otra pestaña o ventana, como cualquier enlace.
