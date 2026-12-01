@@ -65,8 +65,3 @@ if (faltan.length || sobran.length) {
   console.error(`En el Caddyfile sobran: ${sobran.join(' ') || 'ninguna'}`);
   process.exit(1);
 }
-
-// TEMPORAL: cuándo se cargan immutable y react.
-for (const m of texto.matchAll(/\b(nQ|rQ|n4|r4)\(\)/g)) {
-  console.log(`--- ${m[0]} @${m.index}\n${texto.slice(m.index - 250, m.index + 80)}`);
-}

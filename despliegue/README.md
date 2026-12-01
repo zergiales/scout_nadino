@@ -97,7 +97,7 @@ Todos los comandos, desde `/srv/nadino/app` y con `sudo docker compose -f compos
 | Registros | `logs --tail 100 auth-service` |
 | Parar | `down` (**nunca `down -v`: borra la base de datos**) |
 | Tras cambiar el `Caddyfile` | `up -d --force-recreate caddy` |
-| Actualizar Sveltia (backoffice) | La versión está en `backoffice/index.html` **y en el `Caddyfile`**: hay que copiar el nuevo a la vez que se actualiza `web` |
+| Actualizar Sveltia (backoffice) | Cambian `backoffice/index.html` **y las rutas del `Caddyfile`** ([ver abajo](#política-de-seguridad-de-contenido)): hay que copiar el nuevo a la vez que se actualiza `web` |
 | Actualizar o volver atrás la web o el servicio | cambiar la imagen en `.env` y `up -d --wait` |
 
 Los contenedores vuelven solos tras reiniciar el servidor.
@@ -105,6 +105,39 @@ Los contenedores vuelven solos tras reiniciar el servidor.
 **Si cae el backend**, la web sigue respondiendo y `/api/salud` devuelve 502 (servicio parado) o 503 (sin base de datos). Docker marca un contenedor como `unhealthy`, pero **no lo reinicia**; solo reinicia los que se cierran. El aviso desde fuera de casa está por decidir.
 
 Cada servicio tiene un tope de memoria y de procesos (`mem_limit`, `pids_limit`). Son estimaciones: si un contenedor se reinicia solo, mira `docker inspect` por si ha sido por memoria (`OOMKilled`).
+
+## Política de seguridad de contenido
+
+### Backoffice: qué se puede ejecutar
+
+Solo lo propio y estas rutas de unpkg.com. Sveltia carga todas menos la primera cuando le hacen falta:
+
+| Paquete | Para qué |
+|---|---|
+| `@sveltia/cms` | El editor |
+| `@sveltia/ui`, `@shikijs/langs`, `@shikijs/themes` | Resaltado de código |
+| `pdfjs-dist` | Miniaturas de PDF |
+| `@discourse/heic` | Fotos HEIC |
+| `@jsquash/webp`, `wasm-feature-detect` | Convertir a WebP en navegadores que no saben hacerlo |
+| `exifr` | Datos de las fotos |
+| `turndown` | Convertir a Markdown |
+
+`'wasm-unsafe-eval'` permite compilar WebAssembly (sin él fallan HEIC y la conversión a WebP); no permite `eval()`.
+
+Quedan bloqueados `leaflet`, `terra-draw` y su adaptador (campos de mapa), `svgo` (optimizar SVG) e `immutable` (vistas previas, campos o eventos a medida): `config.yml` no usa nada de eso. Si se empieza a usar, hay que añadirlo al `Caddyfile`, a `pruebas/sveltia.mjs` y a `pruebas/navegador.mjs`.
+
+Riesgos que se aceptan:
+
+- Solo el fichero principal de Sveltia lleva huella (`integrity`). Lo demás se ejecuta tal como lo sirva unpkg.com.
+- `wasm-feature-detect` lo pide `@jsquash/webp` como `^1.2.11`, sin versión exacta: unpkg.com redirige a la más nueva de la 1.x, y tras una redirección el navegador solo comprueba el dominio.
+
+Al cambiar la versión de Sveltia, `node pruebas/sveltia.mjs` (lo lanza el CI; necesita internet) dice qué rutas faltan o sobran en el `Caddyfile`. Solo mira los paquetes de la lista: si la versión nueva pide otros, hay que verlo en su código.
+
+### Web pública: `'unsafe-inline'`
+
+Se mantiene en la política de la entrada. La imagen `web` envía otra que limita los scripts a los propios y a las huellas de los que van en línea, y el navegador aplica las dos: hoy un script en línea sin huella no se ejecuta. Las huellas cambian en cada compilación y el `Caddyfile` se copia a mano, así que no pueden ir en él.
+
+Riesgo aceptado: si la imagen `web` dejara de enviar su política, la entrada no frenaría un script inyectado en la página. La web y el backoffice comparten dominio, así que ese script podría leer lo que el backoffice guarde en el navegador, incluida la sesión de GitHub. Lo vigila el CI, que falla si la web no envía las huellas. Además, las huellas se sacan del HTML compilado: no protegen de un script que se cuele al compilar.
 
 ## Actualizar las imágenes base
 
@@ -124,7 +157,6 @@ Pasar PostgreSQL a otra versión mayor (19) necesita volcar y restaurar los dato
 - Secretos de la GitHub App, SMTP y DNS dinámico: se añadirán igual que los dos actuales cuando se usen.
 - Hasta que estén las migraciones de Flyway (DEV-13), una petición a `/api` o `/cms` que intente abrir sesión responde 500.
 - `/eventos/joti-2026` sale en blanco con el código actual de `Develop`; lo arregla la [PR #9](https://github.com/zergiales/scout_nadino/pull/9). El workflow solo avisa.
-- La política del backoffice solo deja ejecutar scripts de `@sveltia/cms`. Sveltia pide además a unpkg.com, cuando los necesita, `@sveltia/ui`, `@shikijs` (resaltado de código), `pdfjs-dist` (PDF) y `leaflet` (mapas): **hoy quedan bloqueados**.
 - El límite de 16 KB vale también para `/cms/*`. Si `auth-service` llega a reenviar las subidas a GitHub (ADR-0004, opción 3C), habrá que subirlo.
 - Probar el backoffice publicando de verdad con la política de seguridad de contenido puesta.
 - Plan B sin abrir puertos (Tailscale Funnel): no está preparado.

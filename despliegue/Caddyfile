@@ -59,16 +59,19 @@ http://:2000 {
 	# Política de seguridad de contenido. «+» añade una cabecera sin pisar la de
 	# la imagen «web», que limita los scripts en línea a sus huellas; el
 	# navegador exige cumplir las dos. Esta fija desde qué sitios se puede
-	# cargar y conectar, y no cambia sola.
+	# cargar y conectar, y no cambia sola. Su 'unsafe-inline' está aceptado: ver
+	# «Política de seguridad de contenido» en el README.
 	@publica not path /backoffice /backoffice/* /api/* /cms/*
 	header @publica +Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 	# El backoffice carga Sveltia desde unpkg.com (con su huella en la página),
 	# sus tipografías desde cdn.jsdelivr.net, y habla con GitHub. Falta probarlo
-	# con una sesión real. La versión de script-src tiene que ser la misma que la
-	# de frontend/public/backoffice/index.html.
+	# con una sesión real. script-src solo admite los paquetes que Sveltia pide
+	# con esta configuración, cada uno con su versión; al cambiar la de
+	# frontend/public/backoffice/index.html hay que revisarlos (README).
+	# 'wasm-unsafe-eval' permite WebAssembly (fotos HEIC y WebP), no eval().
 	@backoffice path /backoffice /backoffice/*
-	header @backoffice +Content-Security-Policy "default-src 'self'; script-src 'self' https://unpkg.com/@sveltia/cms@0.233.0/ https://unpkg.com/@sveltia/ui@0.80.2/ https://unpkg.com/@shikijs/langs@4.5.0/ https://unpkg.com/@shikijs/themes@4.5.0/ https://unpkg.com/pdfjs-dist@6.4.299/ https://unpkg.com/@discourse/heic@1.0.0/ https://unpkg.com/@jsquash/webp@1.5.0/ https://unpkg.com/wasm-feature-detect@%5E1.2.11 https://unpkg.com/exifr@7.1.3/ https://unpkg.com/turndown@7.2.4/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' blob: data: https://*.githubusercontent.com; media-src 'self' blob:; connect-src 'self' blob: data: https://unpkg.com https://cdn.jsdelivr.net https://api.github.com https://www.githubstatus.com; frame-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	header @backoffice +Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com/@sveltia/cms@0.233.0/ https://unpkg.com/@sveltia/ui@0.80.2/ https://unpkg.com/@shikijs/langs@4.5.0/ https://unpkg.com/@shikijs/themes@4.5.0/ https://unpkg.com/pdfjs-dist@6.4.299/ https://unpkg.com/@discourse/heic@1.0.0/ https://unpkg.com/@jsquash/webp@1.5.0/ https://unpkg.com/wasm-feature-detect@%5E1.2.11 https://unpkg.com/exifr@7.1.3/ https://unpkg.com/turndown@7.2.4/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' blob: data: https://*.githubusercontent.com; media-src 'self' blob:; connect-src 'self' blob: data: https://unpkg.com https://cdn.jsdelivr.net https://api.github.com https://www.githubstatus.com; frame-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 	# Estado del servicio, sin detalles. /actuator no se publica.
 	handle /api/salud {
