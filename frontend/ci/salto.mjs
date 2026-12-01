@@ -28,7 +28,16 @@ try {
         };
       });
       await pagina.keyboard.press('Tab');
-      const enfocado = await pagina.evaluate(() => document.activeElement.textContent.trim());
+      await new Promise((r) => setTimeout(r, 300));
+      const { enfocado, visible } = await pagina.evaluate(() => {
+        const e = document.activeElement;
+        const r = e.getBoundingClientRect();
+        const encima = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          enfocado: e.textContent.trim(),
+          visible: r.width > 100 && r.top >= 0 && r.left >= 0 && e.contains(encima),
+        };
+      });
       await pagina.keyboard.press('Enter');
       await new Promise((r) => setTimeout(r, 1500));
       const despues = await pagina.evaluate(() => ({
@@ -50,12 +59,13 @@ try {
         despues.h1 === antes.h1 &&
         despues.foco === 'contenido' &&
         siguiente &&
+        visible &&
         (js
           ? despues.ruta === antes.ruta && despues.hash === '' && !despues.recargada
           : !despues.recargada);
       if (!bien) fallos++;
       resultados.push(
-        `${bien ? 'bien ' : 'FALLA'} js=${js} ${ruta} href=${antes.href} -> ${despues.ruta}${despues.hash} foco=${despues.foco} recargada=${despues.recargada} tabEnMain=${siguiente} h1=${despues.h1}`,
+        `${bien ? 'bien ' : 'FALLA'} js=${js} ${ruta} href=${antes.href} -> ${despues.ruta}${despues.hash} foco=${despues.foco} recargada=${despues.recargada} tabEnMain=${siguiente} visible=${visible} h1=${despues.h1}`,
       );
     }
   }
