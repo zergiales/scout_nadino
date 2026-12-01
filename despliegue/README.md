@@ -124,5 +124,7 @@ Pasar PostgreSQL a otra versión mayor (19) necesita volcar y restaurar los dato
 - Secretos de la GitHub App, SMTP y DNS dinámico: se añadirán igual que los dos actuales cuando se usen.
 - Hasta que estén las migraciones de Flyway (DEV-13), una petición a `/api` o `/cms` que intente abrir sesión responde 500.
 - `/eventos/joti-2026` sale en blanco con el código actual de `Develop`; lo arregla la [PR #9](https://github.com/zergiales/scout_nadino/pull/9). El workflow solo avisa.
+- La política del backoffice solo deja ejecutar scripts de `@sveltia/cms`. Sveltia pide además a unpkg.com, cuando los necesita, `@sveltia/ui`, `@shikijs` (resaltado de código), `pdfjs-dist` (PDF) y `leaflet` (mapas): **hoy quedan bloqueados**.
+- El límite de 16 KB vale también para `/cms/*`. Si `auth-service` llega a reenviar las subidas a GitHub (ADR-0004, opción 3C), habrá que subirlo.
 - Probar el backoffice publicando de verdad con la política de seguridad de contenido puesta.
 - Plan B sin abrir puertos (Tailscale Funnel): no está preparado.
