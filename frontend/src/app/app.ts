@@ -25,15 +25,17 @@ import { Footer } from './layout/footer';
          provocar scroll horizontal. clip, no hidden, para no romper el
          sticky de la cabecera. -->
     <div class="flex min-h-dvh flex-col overflow-x-clip">
-      <a
-        [attr.href]="destinoSalto()"
-        (click)="saltar($event, contenido)"
-        class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-marca focus:px-4 focus:py-2 focus:font-semibold focus:text-sobre-marca"
-      >
-        Saltar al contenido principal
-      </a>
-
-      <app-header />
+      <app-header>
+        <!-- Va dentro de la cabecera (landmark «banner»): con la ruta delante,
+             axe ya no lo reconoce como skip link y exige que esté en uno. -->
+        <a
+          [attr.href]="destinoSalto()"
+          (click)="saltar($event, contenido)"
+          class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-marca focus:px-4 focus:py-2 focus:font-semibold focus:text-sobre-marca"
+        >
+          Saltar al contenido principal
+        </a>
+      </app-header>
 
       <main
         #contenido

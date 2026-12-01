@@ -55,6 +55,14 @@ describe('App', () => {
     expect(salto.getAttribute('href')).toBe('/ramas/?vista=lista#contenido');
   });
 
+  it('es el primer enlace de la página y está dentro de la cabecera', async () => {
+    const { fixture, salto } = await crearEn('/conocenos');
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    expect(elemento.querySelector('a, button')).toBe(salto);
+    expect(salto.closest('header')).not.toBeNull();
+  });
+
   it('al pulsarlo lleva el foco al contenido sin cambiar de ruta', async () => {
     const { router, salto, principal } = await crearEn('/conocenos');
     const clic = new MouseEvent('click', { bubbles: true, cancelable: true });
