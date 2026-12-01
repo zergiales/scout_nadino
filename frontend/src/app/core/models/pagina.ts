@@ -5,7 +5,7 @@
   `public/backoffice/config.yml`.
 
   Los campos marcados como «texto con formato» admiten `**negrita**` y
-  `[enlace](/ruta)` (ver `core/texto-rico.ts`).
+  `[enlace](destino)` (ver `core/texto-rico.ts`).
 */
 
 /** Un título con su explicación: tarjetas, pasos e ideas. */

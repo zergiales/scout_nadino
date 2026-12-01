@@ -1,22 +1,26 @@
 /*
   El poco formato que admiten los textos de las páginas: `**negrita**` y
-  `[enlace](/ruta)`. Se convierte en trozos que pinta `shared/ui/texto-rico`,
+  `[enlace](destino)`. El destino puede ser una ruta de la web, un fichero de
+  `public/`, `https://…` o `mailto:…`. Se convierte en trozos que pinta `shared/ui/texto-rico`,
   sin generar HTML: así los enlaces internos siguen usando el router y no hay
   nada que sanear. Cualquier otra cosa se muestra tal cual.
 */
 
 export type Trozo =
   | { tipo: 'texto' | 'negrita'; texto: string }
-  | { tipo: 'interno'; texto: string; ruta: string; ancla?: string }
-  | { tipo: 'externo'; texto: string; url: string };
+  | { tipo: 'interno'; texto: string; ruta: string }
+  | { tipo: 'directo' | 'externo'; texto: string; url: string };
 
 const MARCAS = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 function enlace(texto: string, destino: string): Trozo {
-  // «//otra.web» no es una ruta de esta web.
-  if (destino.startsWith('/') && !destino.startsWith('//')) {
-    const [ruta, ancla] = destino.split('#');
-    return { tipo: 'interno', texto, ruta, ancla };
+  // «//otra.web» y «/\otra.web» no son rutas de esta web.
+  if (/^\/(?![/\\])/.test(destino)) {
+    // Con «?» o «#», o si es un fichero de public/ (un PDF…), no es una ruta
+    // que sepa abrir el router: va como enlace normal.
+    return /[?#]|\.[a-z0-9]+$/i.test(destino)
+      ? { tipo: 'directo', texto, url: destino }
+      : { tipo: 'interno', texto, ruta: destino };
   }
   if (/^(https:\/\/|mailto:)/.test(destino)) {
     return { tipo: 'externo', texto, url: destino };

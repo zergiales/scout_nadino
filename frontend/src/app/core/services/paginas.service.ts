@@ -26,9 +26,8 @@ const DATOS_DEL_GRUPO: Record<string, string> = {
 
 /** Un texto de página, con los datos del grupo ya puestos. */
 function frase(valor: unknown): string {
-  return texto(valor).replace(
-    /\{(\w+)\}/g,
-    (marca, nombre: string) => DATOS_DEL_GRUPO[nombre] ?? marca,
+  return texto(valor).replace(/\{(\w+)\}/g, (marca, nombre: string) =>
+    Object.hasOwn(DATOS_DEL_GRUPO, nombre) ? DATOS_DEL_GRUPO[nombre] : marca,
   );
 }
 
