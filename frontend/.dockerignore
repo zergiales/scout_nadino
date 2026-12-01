@@ -1,0 +1,10 @@
+# Lo que no entra en la imagen de la web.
+node_modules
+dist
+.angular
+.nx
+.vite
+coverage
+.env*
+Dockerfile
+.dockerignore

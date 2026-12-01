@@ -1,0 +1,159 @@
+# Producción (ADR-0005). Se lanza desde la carpeta despliegue/ del servidor:
+#
+#   docker compose -f compose.prod.yaml up -d --wait
+#
+# El compose.yaml de backend/auth-service es SOLO para desarrollo.
+# Aquí no va ningún secreto: se leen de ficheros fuera del repositorio.
+name: nadino
+
+x-comun: &comun
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  # El único con puertos publicados. No depende de ningún otro servicio: la web
+  # tiene que responder aunque el backend esté caído.
+  caddy:
+    <<: *comun
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: '10001:10001'
+    # Límites de memoria y procesos: estimados, sin medir con uso real.
+    mem_limit: 256m
+    pids_limit: 200
+    # No se usa (se escucha en 8080 y 8443), pero sin ella Linux no deja
+    # ejecutar el binario oficial, que la lleva marcada.
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      DOMINIO: ${DOMINIO:?Define DOMINIO en .env}
+      XDG_CONFIG_HOME: /tmp
+    ports:
+      - '80:8080'
+      - '443:8443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados y cuenta ACME. La carpeta se crea a mano, del usuario 10001.
+      - type: bind
+        source: ${DATOS_CADDY:?Define DATOS_CADDY en .env}
+        target: /data
+        bind:
+          create_host_path: false
+    networks:
+      - frontal
+      - web
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2000/']
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 2s
+      retries: 3
+
+  # Ficheros estáticos y backoffice. Sin secretos, sin volúmenes y sin internet.
+  web:
+    <<: *comun
+    image: ${WEB_IMAGE:?Define WEB_IMAGE en .env}
+    user: '10001:10001'
+    mem_limit: 128m
+    pids_limit: 100
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - web
+
+  auth-service:
+    <<: *comun
+    image: ${AUTH_IMAGE:?Define AUTH_IMAGE en .env}
+    user: '10001:10001'
+    mem_limit: 768m
+    pids_limit: 400
+    # Grupo que puede leer los ficheros de secretos.
+    group_add:
+      - '10100'
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/nadino
+      SPRING_DATASOURCE_USERNAME: nadino
+      # Cada fichero de /run/secrets es una propiedad con su nombre.
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      # La IP y el protocolo del visitante, de las cabeceras que pone Caddy.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    secrets:
+      - source: clave_auth
+        target: spring.datasource.password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - frontal
+      - datos
+
+  postgres:
+    <<: *comun
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # El usuario «postgres» de la imagen: arranca ya sin root.
+    user: '999:999'
+    group_add:
+      - '10100'
+    mem_limit: 768m
+    pids_limit: 200
+    environment:
+      # Superusuario, solo para administrar. El servicio entra con «nadino».
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/clave_postgres
+    secrets:
+      - clave_postgres
+      - clave_auth
+    volumes:
+      - datos-postgres:/var/lib/postgresql
+      # Crea el rol y la base «nadino». Solo se ejecuta con el volumen vacío.
+      - type: bind
+        source: ./postgres/10-nadino.sh
+        target: /docker-entrypoint-initdb.d/10-nadino.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    shm_size: 128mb
+    stop_grace_period: 1m
+    networks:
+      - datos
+    healthcheck:
+      # Por TCP: el servidor temporal de la primera inicialización no escucha ahí.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'nadino', '-d', 'nadino']
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+      retries: 5
+
+networks:
+  # Salida a internet: certificados (caddy) y, más adelante, GitHub y SMTP
+  # (auth-service).
+  frontal:
+  web:
+    internal: true
+  datos:
+    internal: true
+
+volumes:
+  datos-postgres:
+
+secrets:
+  clave_postgres:
+    file: ${CARPETA_SECRETOS:?Define CARPETA_SECRETOS en .env}/clave_postgres
+  clave_auth:
+    file: ${CARPETA_SECRETOS:?Define CARPETA_SECRETOS en .env}/clave_auth
