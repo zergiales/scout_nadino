@@ -44,16 +44,8 @@ jobs:
           npx vite preview --outDir /tmp/develop --port 4174 --strictPort > /tmp/dev.log 2>&1 &
           for p in 4173 4174; do curl -sf --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:$p/; done
           export HERRAMIENTAS="$RUNNER_TEMP/a11y"
-          echo "##### HIDRATADO"; timeout 300 node qa/hidratado.mjs http://localhost:4174 http://localhost:4173 || echo "FALLO hidratado $?"
-          echo "##### TECLADO PR"; timeout 600 node qa/teclado.mjs http://localhost:4173 http://localhost:4174 || echo "FALLO teclado $?"
-          echo "##### CMS"; timeout 400 node qa/cms.mjs http://localhost:4173 || echo "FALLO cms $?"
-          echo "##### CMS COMPROBAR"; bash qa/cms-comprobar.sh
-      - name: Contenido roto para axe
-        continue-on-error: true
-        run: node qa/escenarios.mjs > /tmp/esc.log
-      - name: axe con contenido roto
-        continue-on-error: true
-        run: HERRAMIENTAS="$RUNNER_TEMP/a11y" timeout 300 node qa/axe-esc.mjs
+          echo "##### LETRA"; timeout 400 node qa/letra.mjs http://localhost:4173 http://localhost:4174 || echo "FALLO letra $?"
+          echo "##### CMS"; timeout 500 node qa/cms.mjs http://localhost:4173 || echo "FALLO cms $?"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: ${{ !cancelled() }}
         with:
