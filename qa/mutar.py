@@ -28,7 +28,7 @@ elif m == 'superusuario':
 elif m == 'sin-memoria':
     cambia(C, '    mem_limit: 128m\n', '')
 elif m == 'sin-solo-lectura':
-    cambia(C, '    read_only: true\n', '', 0)
+    cambia(C, '\n    read_only: true\n', '\n', 0)
 elif m == 'sin-endurecimiento':
     cambia(C, '  security_opt:\n    - no-new-privileges:true\n  cap_drop:\n    - ALL\n', '')
 elif m == 'web-ve-auth':

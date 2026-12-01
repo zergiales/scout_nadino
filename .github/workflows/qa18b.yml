@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   combinada:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -49,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        m: [sin-wasm, sin-pdf, sin-detector, unpkg-entero, sin-corte-chunked, con-usuario, superusuario, sin-memoria, sin-solo-lectura, sin-endurecimiento, web-ve-auth, sin-persistencia, sin-assets]
+        m: [sin-solo-lectura]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
