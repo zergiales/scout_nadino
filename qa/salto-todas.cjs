@@ -3,6 +3,12 @@ const puppeteer = createRequire(process.env.HERRAMIENTAS + '/package.json')('pup
 const [dir, base] = process.argv.slice(2);
 const { rutas } = require(dir + '/ci/rutas.cjs');
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+// Sin recursos externos (el mapa de OpenStreetMap no deja la red en reposo).
+async function nueva(nav) {
+  const p = await nav.newPage(); await p.setRequestInterception(true);
+  p.on('request', (q) => (new URL(q.url()).host === new URL(base).host ? q.continue() : q.abort()));
+  return p;
+}
 const sin = (r) => r.replace(/(?<=.)\/$/, '');
 let total = 0, fallos = 0;
 async function comprobar(p, etiqueta, conTab) {
@@ -36,7 +42,7 @@ async function comprobar(p, etiqueta, conTab) {
         // Sin JS, vite preview no sirve un 404 propio: no es comprobable aquí.
         if (!js && r === '/pagina-que-no-existe/') continue;
         for (const v of variantes) {
-          const p = await nav.newPage(); await p.setViewport({ width: ancho, height: alto }); await p.setJavaScriptEnabled(js);
+          const p = await nueva(nav); await p.setViewport({ width: ancho, height: alto }); await p.setJavaScriptEnabled(js);
           await p.goto(base + v, { waitUntil: 'networkidle0' }); await espera(300);
           await comprobar(p, `${ancho}px js=${js} directa`, true); await p.close();
         }
@@ -44,7 +50,7 @@ async function comprobar(p, etiqueta, conTab) {
     }
   }
   // Tras navegar dentro de la aplicación, sin recargar.
-  const p = await nav.newPage(); await p.setViewport({ width: 1280, height: 800 });
+  const p = await nueva(nav); await p.setViewport({ width: 1280, height: 800 });
   await p.goto(base + '/', { waitUntil: 'networkidle0' }); await espera(500);
   for (const r of todas.map(sin)) {
     const hecho = await p.evaluate((r) => { window.sigue = 1; const a = [...document.querySelectorAll('a')].find((a) => a.getAttribute('href') === r); a?.click(); return !!a; }, r);

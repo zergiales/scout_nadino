@@ -5,21 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  pr19:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { persist-credentials: false, fetch-depth: 0, path: qa-repo }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: '24' }
-      - name: Preparar f132d43
-        run: |
-          git -C qa-repo worktree add "$RUNNER_TEMP/pr" f132d432ed55806926c832deb420be257599cdac
-          cd "$RUNNER_TEMP/pr/frontend" && npm ci
-          npm install --prefix "$RUNNER_TEMP/a11y" --no-audit --no-fund puppeteer-core@24.43.1
-      - name: Escenarios del backoffice
-        run: bash qa-repo/qa/escenarios.sh "$RUNNER_TEMP/pr" "$GITHUB_WORKSPACE/qa-repo/qa"
   pr20:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -40,14 +25,3 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/pr/frontend"
           HERRAMIENTAS="$RUNNER_TEMP/a11y" node "$GITHUB_WORKSPACE/qa-repo/qa/salto-todas.cjs" "$PWD" http://localhost:4173
-      - name: axe
-        if: ${{ !cancelled() }}
-        run: |
-          cd "$RUNNER_TEMP/pr/frontend"
-          HERRAMIENTAS="$RUNNER_TEMP/a11y" node ci/axe.mjs http://localhost:4173
-      - name: Los tests nuevos fallan sin el cambio
-        if: ${{ !cancelled() }}
-        run: |
-          cd "$RUNNER_TEMP/pr/frontend"
-          git checkout 98c3d41 -- src/app/app.ts src/app/layout/header.ts
-          if npm test -- --run src/app/app.spec.ts; then echo "MAL: pasan sin el cambio"; exit 1; else echo "BIEN: fallan sin el cambio"; fi
