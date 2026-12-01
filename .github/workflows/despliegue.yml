@@ -68,7 +68,7 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Qué pide Sveltia a unpkg.com
+      - name: Las rutas de unpkg.com de la política son las que pide Sveltia
         run: node pruebas/sveltia.mjs
 
       - name: Páginas en un navegador, con la CSP puesta

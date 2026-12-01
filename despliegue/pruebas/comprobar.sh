@@ -38,7 +38,7 @@ dominio=$(dc config --environment | sed -n 's/^DOMINIO=//p')
 
 # La versión de Sveltia que permite la CSP es la que carga el backoffice.
 sveltia=$(grep -oE '@sveltia/cms@[0-9]+\.[0-9]+\.[0-9]+' ../frontend/public/backoffice/index.html | head -n1)
-[ -n "$sveltia" ] && grep -qF "script-src 'self' https://unpkg.com/$sveltia/;" Caddyfile ||
+[ -n "$sveltia" ] && grep -qF "https://unpkg.com/$sveltia/ " Caddyfile ||
   fallo "la versión de Sveltia del Caddyfile no es la de backoffice/index.html ($sveltia)"
 
 paso "Sin backend: caddy y web arrancan solos"
@@ -96,6 +96,10 @@ for ruta in / /no-existe; do
   [ "$(cabeceras "$ruta" | grep -ci '^content-security-policy:')" = 2 ] ||
     fallo "$ruta no lleva las dos políticas (entrada y web)"
 done
+# La entrada admite scripts en línea; quien los limita a sus huellas es la
+# política de la imagen «web». Sin ella no queda ese límite.
+cabeceras / | grep -i '^content-security-policy:' | grep -F "'sha256-" |
+  grep -qvF "'unsafe-inline'" || fallo "la política de la web no limita los scripts a sus huellas"
 cabeceras /backoffice/ | grep -i '^content-security-policy:'
 [ "$(cabeceras /backoffice/ | grep -ci '^content-security-policy:')" = 1 ] ||
   fallo "el backoffice debe llevar solo la política de entrada"
