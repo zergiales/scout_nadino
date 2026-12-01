@@ -11,7 +11,10 @@ let fallos = 0;
 
 try {
   for (const js of [true, false]) {
-    for (const ruta of ['/conocenos', '/conocenos/', '/ramas', '/ramas/', '/']) {
+    // Sin JavaScript solo con barra final: sin ella, vite preview sirve la portada.
+    for (const ruta of js
+      ? ['/conocenos', '/conocenos/', '/ramas', '/ramas/', '/']
+      : ['/conocenos/', '/ramas/', '/']) {
       const pagina = await navegador.newPage();
       await pagina.setJavaScriptEnabled(js);
       await pagina.goto(base + ruta, { waitUntil: 'networkidle0' });
@@ -46,10 +49,13 @@ try {
         igual(despues.ruta) === igual(antes.ruta) &&
         despues.h1 === antes.h1 &&
         despues.foco === 'contenido' &&
-        (!js || (despues.ruta === antes.ruta && despues.hash === '' && !despues.recargada));
+        siguiente &&
+        (js
+          ? despues.ruta === antes.ruta && despues.hash === '' && !despues.recargada
+          : !despues.recargada);
       if (!bien) fallos++;
       resultados.push(
-        `${bien ? 'bien ' : 'FALLA'} js=${js} ${ruta} href=${antes.href} -> ${despues.ruta}${despues.hash} foco=${despues.foco} recargada=${despues.recargada} tabEnMain=${siguiente}`,
+        `${bien ? 'bien ' : 'FALLA'} js=${js} ${ruta} href=${antes.href} -> ${despues.ruta}${despues.hash} foco=${despues.foco} recargada=${despues.recargada} tabEnMain=${siguiente} h1=${despues.h1}`,
       );
     }
   }
