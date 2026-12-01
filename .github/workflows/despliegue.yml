@@ -12,6 +12,8 @@ on:
       - 'backend/auth-service/**'
       - '.github/workflows/despliegue.yml'
   workflow_dispatch:
+  push:
+    branches: [ci/aux-ops-flyway]
 
 permissions:
   contents: read
@@ -72,6 +74,22 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
           HERRAMIENTAS="$RUNNER_TEMP/navegador" node pruebas/navegador.mjs https://localhost
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: AUX - tests del backend con las migraciones
+        working-directory: backend/auth-service
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: AUX - qué carga Sveltia desde unpkg
+        run: |
+          curl -sSfL https://unpkg.com/@sveltia/cms@0.233.0/dist/sveltia-cms.js -o "$RUNNER_TEMP/sveltia.js"
+          grep -oE '.{0,160}unpkg\.com.{0,160}' "$RUNNER_TEMP/sveltia.js"
+          echo "== llamadas que montan la URL"
+          grep -oE '.{0,100}(@shikijs|pdfjs-dist|@sveltia/ui)[^;]{0,100}' "$RUNNER_TEMP/sveltia.js" | head -40
 
       - name: Registros de los contenedores
         if: failure()
