@@ -13,7 +13,7 @@ import { trocear } from '../../core/texto-rico';
 @Component({
   selector: '[appTextoRico]',
   imports: [RouterLink],
-  template: `@for (trozo of trozos(); track $index) {@switch (trozo.tipo) {@case ('negrita') {<strong [class]="claseNegrita()">{{ trozo.texto }}</strong>}@case ('interno') {<a [routerLink]="trozo.ruta" [fragment]="trozo.ancla" [class]="claseEnlace()">{{ trozo.texto }}</a>}@case ('externo') {<a [href]="trozo.url" rel="noopener noreferrer" [class]="claseEnlace()">{{ trozo.texto }}</a>}@default {<ng-container>{{ trozo.texto }}</ng-container>}}}`,
+  template: `@for (trozo of trozos(); track $index) {@switch (trozo.tipo) {@case ('negrita') {<strong [class]="claseNegrita()">{{ trozo.texto }}</strong>}@case ('interno') {<a [routerLink]="trozo.ruta" [class]="claseEnlace()">{{ trozo.texto }}</a>}@case ('directo') {<a [href]="trozo.url" [class]="claseEnlace()">{{ trozo.texto }}</a>}@case ('externo') {<a [href]="trozo.url" rel="noopener noreferrer" [class]="claseEnlace()">{{ trozo.texto }}</a>}@default {<ng-container>{{ trozo.texto }}</ng-container>}}}`,
 })
 export class TextoRico {
   readonly appTextoRico = input.required<string>();

@@ -283,7 +283,7 @@ collections:
                   - label: Dirección web
                     name: url
                     widget: string
-                    pattern: ['^https://', 'Tiene que ser un enlace que empiece por https://']
+                    pattern: ['^https://[^/\s]\S*$', 'Tiene que ser una dirección completa que empiece por https://, sin espacios']
               - { label: Texto del enlace a la página, name: enlace, widget: string }
           - label: Ramas
             name: ramas
@@ -377,7 +377,7 @@ collections:
         file: frontend/src/content/paginas/contacto.md
         fields:
           - { label: Título, name: titulo, widget: string }
-          - { label: Entradilla, name: intro, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - { label: Entradilla, name: intro, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }
           - label: Datos de contacto
             name: datos
             widget: object
@@ -418,14 +418,14 @@ collections:
                 widget: list
                 fields:
                   - { label: Pregunta, name: pregunta, widget: string }
-                  - { label: Respuesta, name: respuesta, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+                  - { label: Respuesta, name: respuesta, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }
       - label: Preinscripción
         name: preinscripcion
         file: frontend/src/content/paginas/preinscripcion.md
         fields:
           - { label: Etiqueta, name: etiqueta, widget: string }
           - { label: Título, name: titulo, widget: string }
-          - { label: Entradilla, name: intro, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - { label: Entradilla, name: intro, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }
           - label: Cómo funciona
             name: pasos
             widget: object
@@ -453,7 +453,7 @@ collections:
               - label: Párrafos
                 name: parrafos
                 widget: list
-                hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.'
+                hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).'
                 field: { label: Párrafo, name: parrafo, widget: text }
           - label: Cierre
             name: cierre
@@ -469,29 +469,29 @@ collections:
                   - label: Dirección web
                     name: url
                     widget: string
-                    pattern: ['^https://', 'Tiene que ser un enlace que empiece por https://']
+                    pattern: ['^https://[^/\s]\S*$', 'Tiene que ser una dirección completa que empiece por https://, sin espacios']
               - { label: Botón de preinscripción, name: boton, widget: string }
       - label: Aviso legal
         name: aviso-legal
         file: frontend/src/content/paginas/aviso-legal.md
         fields:
           - { label: Título, name: titulo, widget: string }
-          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }
       - label: Privacidad
         name: privacidad
         file: frontend/src/content/paginas/privacidad.md
         fields:
           - { label: Título, name: titulo, widget: string }
-          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }
       - label: Cookies
         name: cookies
         file: frontend/src/content/paginas/cookies.md
         fields:
           - { label: Título, name: titulo, widget: string }
-          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }
       - label: Accesibilidad
         name: accesibilidad
         file: frontend/src/content/paginas/accesibilidad.md
         fields:
           - { label: Título, name: titulo, widget: string }
-          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](/contacto)`.' }
+          - { label: Texto, name: texto, widget: text, hint: 'Admite `**negrita**` y enlaces así: `[texto](destino)`, sin espacios en el destino: una página (`/contacto`), un fichero de la web (`/documentos/nombre.pdf`), una dirección `https://` o un correo (`mailto:`).' }

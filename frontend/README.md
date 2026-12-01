@@ -42,7 +42,7 @@ En `vite.config.ts`:
 - **Tokens provisionales** en `src/styles.css`: elegidos solo para cumplir contraste. Los oficiales del grupo están pendientes del kraal (tarea 0.2).
 - Un componente en `shared/ui/`: `mapa-conexiones` (la ilustración del Jota-Joti).
 - **`core/models`** (`Seccion`, `Evento`, `Documento`, `Noticia`, `Album` y las páginas, en `pagina.ts`) y **`core/services`** (`SeccionesService`, `EventosService`, `DocumentosService`, `NoticiasService`, `AlbumesService`, `PaginasService`). Leen `src/content/` a través de `core/services/contenido.ts`.
-- **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica), `albumes/` (enlaces a las fotos en Google Drive) `noticias/` (si no hay ninguna, la sección no sale en la portada) y `paginas/` (los textos de la portada, Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales).
+- **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica), `albumes/` (enlaces a las fotos en Google Drive), `noticias/` (si no hay ninguna, la sección no sale en la portada) y `paginas/` (los textos de la portada, Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales).
 
 **Deuda consciente:** quedan textos escritos dentro de componentes en la cabecera y el pie, Ramas, Calendario, Documentos, Acceso, el 404 y `mapa-conexiones`. En las páginas que ya leen de `content/paginas/` siguen en el componente los que van ligados a su funcionamiento: etiquetas, ayudas, errores y avisos del formulario, rótulos de las tarjetas de noticias y ramas, el `alt` de la foto de portada, el título y las coordenadas del mapa y el `<title>` de cada página (tarea 0.6). Que una página parezca terminada no significa que lo esté: los textos pendientes del kraal siguen siendo provisionales.
 
@@ -222,7 +222,7 @@ texto: >-
 ---
 ```
 
-- En los textos que lo indica el modelo se puede usar `**negrita**` y `[enlace](/ruta)` (rutas de la web, `https://` o `mailto:`). Nada más: ni HTML ni otro Markdown.
+- En los textos que lo indica el modelo se puede usar `**negrita**` y `[enlace](destino)`. El destino, sin espacios, es una página (`/contacto`), un fichero de `public/` (`/documentos/x.pdf`), `https://…` o `mailto:…`; `npm test` avisa de los enlaces que no llevan a nada. Nada más: ni HTML ni otro Markdown.
 - `{horario}` y `{anyoFundacion}` se sustituyen por los datos de `core/grupo.ts`.
 - La carpeta tiene que ser `paginas/`: un `content/legal/privacidad.md` taparía la página `/legal/privacidad`.
 

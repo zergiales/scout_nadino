@@ -6,22 +6,30 @@ describe('trocear()', () => {
       { tipo: 'texto', texto: 'Esto ' },
       { tipo: 'negrita', texto: 'no' },
       { tipo: 'texto', texto: ' es la ' },
-      { tipo: 'interno', texto: 'inscripción', ruta: '/preinscripcion', ancla: undefined },
+      { tipo: 'interno', texto: 'inscripción', ruta: '/preinscripcion' },
       { tipo: 'texto', texto: '.' },
     ]);
   });
 
-  it('distingue el ancla de la ruta y los enlaces externos', () => {
-    expect(trocear('[Lobatos](/ramas#lobatos)')).toEqual([
-      { tipo: 'interno', texto: 'Lobatos', ruta: '/ramas', ancla: 'lobatos' },
-    ]);
+  it('los ficheros y los destinos con «?» o «#» no pasan por el router', () => {
+    for (const url of [
+      '/documentos/autorizacion-generica.pdf',
+      '/img/portada/foto.webp',
+      '/ramas#lobatos',
+      '/eventos?rama=lobatos',
+    ]) {
+      expect(trocear(`[Ver](${url})`)).toEqual([{ tipo: 'directo', texto: 'Ver', url }]);
+    }
+  });
+
+  it('reconoce los enlaces externos', () => {
     expect(trocear('[Web](https://www.jotajoti.info/)')).toEqual([
       { tipo: 'externo', texto: 'Web', url: 'https://www.jotajoti.info/' },
     ]);
   });
 
   it('un destino que no se reconoce se queda en texto', () => {
-    for (const destino of ['javascript:alert', '//otra.web', 'http://sin-cifrar.es']) {
+    for (const destino of ['javascript:alert', '//otra.web', '/\\otra.web', '#ancla', 'http://sin-cifrar.es']) {
       expect(trocear(`[pulsa](${destino})`)).toEqual([{ tipo: 'texto', texto: 'pulsa' }]);
     }
   });
