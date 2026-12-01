@@ -12,9 +12,9 @@ export const routeMeta: RouteMeta = {
  * Página del Jota-Joti 2026, ya celebrado (16-18 de octubre de 2026).
  *
  * Esto es contenido, no código: en cuanto exista la capa de datos (tarea
- * 0.4), este texto se mueve a `src/content/eventos/joti-2026.md` y cada
- * octubre el kraal solo crea el fichero de la edición nueva. Mientras tanto va
- * aquí escrito a mano.
+ * 0.4), este texto se mueve a `src/content` y cada octubre el kraal solo crea el
+ * fichero de la edición nueva. Mientras tanto va aquí escrito a mano. Ojo: ese
+ * fichero no puede dar la misma ruta que esta página (ver `app/rutas.spec.ts`).
  */
 @Component({
   selector: 'app-joti-2026',

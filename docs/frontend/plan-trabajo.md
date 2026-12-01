@@ -22,7 +22,7 @@ Lanzamiento MVP (A + B + D)  →  Bloque C  →  Fase 2: CMS (Sveltia, ADR-0003)
 
 En este orden. Los dos primeros no dependen de nadie más que de quien programa.
 
-1. **CI (0.7).** Es la red que falta: comprueba la accesibilidad de cada PR y avisa si un cambio desde el CMS rompe el build.
+1. **Terminar el CI (0.7).** Falta el lint. Tests, build, axe y Lighthouse ya se ejecutan en cada PR y en cada push a `main` y `Develop`.
 2. **Organización del grupo en GitHub** (al menos dos propietarios, 2FA obligatorio, repositorio privado) y **despliegue (0.8)**. Hoy el repositorio está en una cuenta personal. El despliegue desbloquea las previews por PR, el backoffice en producción y la función de preinscripción.
 3. **En paralelo, mientras contesta el kraal:** mover a `src/content` el texto escrito a mano y terminar el SEO (0.6).
 4. **Pedir al kraal, en un solo mensaje,** todo lo de la lista «Pendiente del kraal», empezando por el buzón de las preinscripciones.
@@ -39,7 +39,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 | ✅ 0.4 | Modelos y servicios (`core/models`, `core/services`) | Hechos `Seccion`, `Evento`, `Documento`, `Noticia` y `Album`, con sus servicios. Ramas, eventos, documentos, noticias y álbumes salen de `src/content` |
 | ⏳ 0.5 | Componentes base en `shared/ui`: botón, tarjeta, encabezado de sección, imagen responsive | Con estado de foco visible y contraste ≥ 4,5:1. Existe `mapa-conexiones`; faltan los cuatro de la lista |
 | ⏳ 0.6 | SEO por página: `<title>`, meta description, `lang="es"` | Cada ruta con título único. Hechos los títulos (`routeMeta`) y el `lang="es"`; faltan `core/seo`, la meta description y Open Graph |
-| 0.7 | CI: lint + build + tests + axe + Lighthouse (umbral de accesibilidad ≥ 95) | La PR falla si baja la accesibilidad. También avisa si un commit del CMS rompe el build |
+| ⏳ 0.7 | CI: lint + build + tests + axe + Lighthouse (umbral de accesibilidad ≥ 95) | La PR falla si baja la accesibilidad. También avisa si un commit del CMS rompe el build. Hechos tests, build, axe y Lighthouse (`.github/workflows/ci.yml`); el aviso (una issue) solo funcionará cuando el workflow llegue a `main`. **Falta el lint** |
 | 0.8 | Despliegue en Cloudflare Pages con preview por PR | URL de preview en cada PR. El hosting quedó cerrado en Cloudflare Pages ([ADR-0002](../adr/0002-destino-de-las-preinscripciones.md)). Antes conviene tener la organización del grupo en GitHub |
 
 **Deuda consciente.** Varias páginas se adelantaron para poder ver la web funcionando, así que su texto está escrito a mano dentro del componente. Eso **incumple la definición de hecho** a propósito y de forma temporal. Ya se movió lo que edita el CMS (ramas, eventos, documentos, noticias y álbumes). **Faltan Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales**, y también la portada, salvo sus noticias. Las páginas ya no llevan un aviso visible de borrador (el grupo lo quitó), así que esta lista es el único recordatorio.
