@@ -11,17 +11,22 @@ const huella = /integrity="sha384-([^"]+)"/.exec(html)[1];
 const codigo = Buffer.from(await (await fetch(url)).arrayBuffer());
 console.log(url, codigo.length, createHash('sha384').update(codigo).digest('base64') === huella);
 const texto = codigo.toString('utf8');
-const vistos = [];
-for (const m of texto.matchAll(/unpkg|jsdelivr|esm\.sh|\bimport\(|importScripts|new (Shared)?Worker\(|WebAssembly/g)) {
-  if (vistos.some((i) => Math.abs(i - m.index) < 200)) continue;
-  vistos.push(m.index);
-  console.log(`--- ${m[0]} @${m.index}\n${texto.slice(Math.max(0, m.index - 300), m.index + 400)}`);
-}
-for (const paquete of ['@sveltia/ui', '@shikijs', 'pdfjs-dist', 'leaflet', 'shiki']) {
+const ver = (re, antes, despues, max = 25) => {
   let n = 0;
-  for (let i = texto.indexOf(paquete); i >= 0 && n < 6; i = texto.indexOf(paquete, i + 400), n++) {
-    console.log(`--- «${paquete}» @${i}\n${texto.slice(Math.max(0, i - 200), i + 300)}`);
+  let ultimo = -1e9;
+  for (const m of texto.matchAll(re)) {
+    if (m.index - ultimo < despues) continue;
+    ultimo = m.index;
+    console.log(`--- ${m[0]} @${m.index}\n${texto.slice(Math.max(0, m.index - antes), m.index + despues)}`);
+    if (++n === max) break;
   }
-}
-const meta = await fetch(url.replace(/dist\/.*/, 'package.json'));
-console.log(await meta.text());
+};
+ver(/\bcH\(/g, 100, 250, 40);
+ver(/\blH\(/g, 100, 250);
+ver(/\bgH\(|\bbTe\(\)|\byTe=/g, 100, 900, 10);
+ver(/\bGW\b/g, 80, 250);
+ver(/\b(EDe|DDe|KW)\b/g, 150, 300, 12);
+ver(/[ ,;]Sge=|\$E=`|[ ,;]LO=`/g, 50, 500, 6);
+ver(/\bgTe\(/g, 100, 200);
+ver(/\bmTe\(/g, 100, 200, 6);
+ver(/https:\/\/(?!github\.com|developer|www\.w3|svelte\.dev)[a-z0-9.-]*(cdn|unpkg|esm|googleapis|gstatic|tile)[a-z0-9.-]*/g, 60, 160, 40);
