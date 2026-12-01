@@ -21,8 +21,11 @@ for (const nombre of readdirSync(raiz, { recursive: true })) {
   // El backoffice tiene su propia política y no lleva scripts en línea.
   if (!ruta.endsWith('.html') || relative(raiz, ruta).split(sep)[0] === 'backoffice') continue;
   paginas++;
+  // El navegador convierte CRLF en LF antes de calcular la huella.
   // Sin los comentarios: lo que haya dentro no se ejecuta.
-  const html = readFileSync(ruta, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const html = readFileSync(ruta, 'utf8')
+    .replace(/\r\n?/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '');
   for (const [, atributos, codigo] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (/\ssrc\s*=/i.test(atributos)) continue;
     const tipo = /\stype\s*=\s*["']?([^"'\s>]+)/i.exec(atributos)?.[1].toLowerCase();

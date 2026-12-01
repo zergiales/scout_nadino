@@ -25,6 +25,9 @@ services:
     <<: *comun
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     user: '10001:10001'
+    # Límites de memoria y procesos: estimados, sin medir con uso real.
+    mem_limit: 256m
+    pids_limit: 200
     # No se usa (se escucha en 8080 y 8443), pero sin ella Linux no deja
     # ejecutar el binario oficial, que la lleva marcada.
     cap_add:
@@ -62,6 +65,8 @@ services:
     <<: *comun
     image: ${WEB_IMAGE:?Define WEB_IMAGE en .env}
     user: '10001:10001'
+    mem_limit: 128m
+    pids_limit: 100
     read_only: true
     tmpfs:
       - /tmp
@@ -72,6 +77,8 @@ services:
     <<: *comun
     image: ${AUTH_IMAGE:?Define AUTH_IMAGE en .env}
     user: '10001:10001'
+    mem_limit: 768m
+    pids_limit: 400
     # Grupo que puede leer los ficheros de secretos.
     group_add:
       - '10100'
@@ -86,7 +93,7 @@ services:
       # La IP y el protocolo del visitante, de las cabeceras que pone Caddy.
       SERVER_FORWARD_HEADERS_STRATEGY: native
     secrets:
-      - source: clave_postgres
+      - source: clave_auth
         target: spring.datasource.password
     depends_on:
       postgres:
@@ -102,14 +109,24 @@ services:
     user: '999:999'
     group_add:
       - '10100'
+    mem_limit: 768m
+    pids_limit: 200
     environment:
-      POSTGRES_DB: nadino
-      POSTGRES_USER: nadino
+      # Superusuario, solo para administrar. El servicio entra con «nadino».
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/clave_postgres
     secrets:
       - clave_postgres
+      - clave_auth
     volumes:
       - datos-postgres:/var/lib/postgresql
+      # Crea el rol y la base «nadino». Solo se ejecuta con el volumen vacío.
+      - type: bind
+        source: ./postgres/10-nadino.sh
+        target: /docker-entrypoint-initdb.d/10-nadino.sh
+        read_only: true
+        bind:
+          create_host_path: false
     shm_size: 128mb
     stop_grace_period: 1m
     networks:
@@ -138,3 +155,5 @@ volumes:
 secrets:
   clave_postgres:
     file: ${CARPETA_SECRETOS:?Define CARPETA_SECRETOS en .env}/clave_postgres
+  clave_auth:
+    file: ${CARPETA_SECRETOS:?Define CARPETA_SECRETOS en .env}/clave_auth

@@ -33,15 +33,17 @@ jobs:
         with:
           persist-credentials: false
 
-      # Igual que en el README, con una contraseña de usar y tirar.
-      - name: Preparar .env, carpetas y secreto
+      # Igual que en el README, con contraseñas de usar y tirar.
+      - name: Preparar .env, carpetas y secretos
         run: |
           base="$RUNNER_TEMP/nadino"
           sudo install -d -m 700 "$base/secretos"
           sudo install -d -m 700 -o 10001 -g 10001 "$base/caddy"
-          openssl rand -hex 32 | sudo tee "$base/secretos/clave_postgres" > /dev/null
-          sudo chown root:10100 "$base/secretos/clave_postgres"
-          sudo chmod 440 "$base/secretos/clave_postgres"
+          for clave in clave_postgres clave_auth; do
+            openssl rand -hex 32 | sudo tee "$base/secretos/$clave" > /dev/null
+            sudo chown root:10100 "$base/secretos/$clave"
+            sudo chmod 440 "$base/secretos/$clave"
+          done
           sed -e "s|/srv/nadino|$base|" .env.example > .env
 
       - name: Validar los Compose y los Caddyfile
@@ -53,6 +55,11 @@ jobs:
 
       - name: Construir las imágenes
         run: docker compose -f compose.prod.yaml -f compose.build.yaml build
+
+      - name: Las pruebas se niegan a correr con un dominio real
+        run: |
+          if DOMINIO=ejemplo.invalid ./pruebas/comprobar.sh; then exit 1; fi
+          [ -z "$(docker compose -f compose.prod.yaml ps --all -q)" ]
 
       - name: Healthchecks, rutas, usuarios y aislamiento
         run: ./pruebas/comprobar.sh
