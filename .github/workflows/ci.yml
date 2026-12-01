@@ -1,0 +1,102 @@
+# Comprobaciones del frontend (tarea 0.7). Se ejecutan en cada PR y en cada push
+# a main y Develop: el CMS publica directamente en main (ADR-0003), así que es la
+# única forma de enterarse de que un cambio del backoffice rompe la web.
+#
+# Sin secretos. Las acciones van fijadas por commit (la versión, en el
+# comentario) y las herramientas de accesibilidad, a una versión exacta.
+name: CI aux salto al contenido
+
+on:
+  push:
+    branches: [aux/salto-contenido-verificacion]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # En una PR solo interesa el último commit; en main y Develop, no se corta nada.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    name: Tests, build y accesibilidad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm test -- --run
+
+      # Aunque fallen los tests, se compila: así se sabe si además se rompe el build.
+      - name: Build
+        id: build
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+      # Fuera de package.json a propósito: solo las usa el CI.
+      - name: Instalar herramientas de accesibilidad
+        id: herramientas
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          npm install --prefix "$RUNNER_TEMP/a11y" --no-audit --no-fund
+          axe-core@4.11.4 puppeteer-core@24.43.1 @lhci/cli@0.15.1
+
+      - name: Salto al contenido en el navegador (ahora)
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: |
+          npm run preview -- --port 4180 --strictPort > "$RUNNER_TEMP/salto.log" 2>&1 &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:4180/
+          HERRAMIENTAS="$RUNNER_TEMP/a11y" node ci/salto.mjs http://localhost:4180 ahora
+
+      - name: Salto al contenido en el navegador (Develop, antes)
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: |
+          git worktree add "$RUNNER_TEMP/base" 98c3d41
+          cd "$RUNNER_TEMP/base/frontend" && npm ci && npm run build
+          npm run preview -- --port 4181 --strictPort > "$RUNNER_TEMP/base.log" 2>&1 &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:4181/
+          HERRAMIENTAS="$RUNNER_TEMP/a11y" node "$GITHUB_WORKSPACE/frontend/ci/salto.mjs" http://localhost:4181 antes
+
+      - name: axe (sin ninguna infracción)
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: |
+          npm run preview -- --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:4173/ \
+            || { cat "$RUNNER_TEMP/preview.log"; exit 1; }
+          HERRAMIENTAS="$RUNNER_TEMP/a11y" node ci/axe.mjs http://localhost:4173
+
+      - name: Lighthouse (accesibilidad ≥ 95)
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/a11y/node_modules/.bin/lhci" autorun --config=ci/lighthouserc.cjs'
+
+      - name: Notas de Lighthouse
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        run: >-
+          node -e "for (const r of require('./lighthouse-informes/manifest.json'))
+          console.log(Math.round(r.summary.accessibility * 100), new URL(r.url).pathname)"
+
+      - name: Guardar los informes de Lighthouse
+        if: ${{ !cancelled() && steps.herramientas.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lighthouse
+          path: frontend/lighthouse-informes/
+          if-no-files-found: ignore
+          retention-days: 14

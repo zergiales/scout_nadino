@@ -1,0 +1,63 @@
+// Solo para la rama auxiliar: usa el skip link con el teclado en un navegador real.
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const instaladas = createRequire(join(process.env.HERRAMIENTAS, 'package.json'));
+const puppeteer = instaladas('puppeteer-core');
+const [base, nombre] = process.argv.slice(2);
+const navegador = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome' });
+const resultados = [];
+let fallos = 0;
+
+try {
+  for (const js of [true, false]) {
+    for (const ruta of ['/conocenos', '/conocenos/', '/ramas', '/ramas/', '/']) {
+      const pagina = await navegador.newPage();
+      await pagina.setJavaScriptEnabled(js);
+      await pagina.goto(base + ruta, { waitUntil: 'networkidle0' });
+      await new Promise((r) => setTimeout(r, 500));
+      const antes = await pagina.evaluate(() => {
+        window.marca = true;
+        return {
+          ruta: location.pathname,
+          href: document.querySelector('a[href$="#contenido"]').getAttribute('href'),
+          h1: document.querySelector('main h1')?.textContent.trim(),
+        };
+      });
+      await pagina.keyboard.press('Tab');
+      const enfocado = await pagina.evaluate(() => document.activeElement.textContent.trim());
+      await pagina.keyboard.press('Enter');
+      await new Promise((r) => setTimeout(r, 1500));
+      const despues = await pagina.evaluate(() => ({
+        ruta: location.pathname,
+        hash: location.hash,
+        foco: document.activeElement.id || document.activeElement.tagName,
+        recargada: !window.marca,
+        h1: document.querySelector('main h1')?.textContent.trim(),
+      }));
+      // Tab desde el contenido: el siguiente foco tiene que estar dentro de <main>.
+      await pagina.keyboard.press('Tab');
+      const siguiente = await pagina.evaluate(() => !!document.activeElement.closest('main'));
+      await pagina.close();
+
+      const igual = (r) => r.replace(/(?<=.)\/$/, '');
+      const bien =
+        enfocado === 'Saltar al contenido principal' &&
+        igual(despues.ruta) === igual(antes.ruta) &&
+        despues.h1 === antes.h1 &&
+        despues.foco === 'contenido' &&
+        (!js || (despues.ruta === antes.ruta && despues.hash === '' && !despues.recargada));
+      if (!bien) fallos++;
+      resultados.push(
+        `${bien ? 'bien ' : 'FALLA'} js=${js} ${ruta} href=${antes.href} -> ${despues.ruta}${despues.hash} foco=${despues.foco} recargada=${despues.recargada} tabEnMain=${siguiente}`,
+      );
+    }
+  }
+} finally {
+  await navegador.close();
+}
+
+console.log(resultados.join('\n'));
+console.log(`::notice title=Salto (${nombre})::${resultados.join('%0A')}`);
+// «antes» solo documenta el fallo previo.
+process.exitCode = nombre === 'ahora' && fallos ? 1 : 0;
