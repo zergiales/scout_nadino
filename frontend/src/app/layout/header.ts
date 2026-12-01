@@ -39,6 +39,9 @@ interface EnlaceNav {
     <header
       class="border-b-2 border-marca bg-superficie/75 backdrop-blur-md"
     >
+      <!-- El skip link, que lo pone el shell: es lo primero que recibe el foco. -->
+      <ng-content />
+
       <!-- Todo en una línea: logo, menú, tema y acceso. Por debajo de lg el
            menú se pliega tras el botón «Menú» (seis enlaces no caben), y por
            debajo de sm el nombre del grupo solo lo oye el lector de pantalla
