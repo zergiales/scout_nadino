@@ -44,11 +44,15 @@ describe('App', () => {
     const { fixture, router, salto } = await crearEn('/conocenos');
 
     expect(salto.textContent?.trim()).toBe('Saltar al contenido principal');
-    expect(salto.getAttribute('href')).toBe('/conocenos#contenido');
+    expect(salto.getAttribute('href')).toBe('/conocenos/#contenido');
 
     await router.navigateByUrl('/ramas#lobatos');
     fixture.detectChanges();
-    expect(salto.getAttribute('href')).toBe('/ramas#contenido');
+    expect(salto.getAttribute('href')).toBe('/ramas/#contenido');
+
+    await router.navigateByUrl('/ramas?vista=lista');
+    fixture.detectChanges();
+    expect(salto.getAttribute('href')).toBe('/ramas/?vista=lista#contenido');
   });
 
   it('al pulsarlo lleva el foco al contenido sin cambiar de ruta', async () => {
