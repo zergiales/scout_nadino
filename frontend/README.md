@@ -41,10 +41,10 @@ En `vite.config.ts`:
 - **13 páginas** en `src/app/pages/`: portada, Conócenos, Ramas, Preinscripción, Contacto, Calendario, Jota-Joti 2026, Documentos, Acceso (puerta del backoffice), los cuatro legales y el 404.
 - **Tokens provisionales** en `src/styles.css`: elegidos solo para cumplir contraste. Los oficiales del grupo están pendientes del kraal (tarea 0.2).
 - Un componente en `shared/ui/`: `mapa-conexiones` (la ilustración del Jota-Joti).
-- **`core/models`** (`Seccion`, `Evento`, `Documento`, `Noticia`, `Album`) y **`core/services`** (`SeccionesService`, `EventosService`, `DocumentosService`, `NoticiasService`, `AlbumesService`). Leen `src/content/` a través de `core/services/contenido.ts`.
-- **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica), `albumes/` (enlaces a las fotos en Google Drive) y `noticias/` (si no hay ninguna, la sección no sale en la portada).
+- **`core/models`** (`Seccion`, `Evento`, `Documento`, `Noticia`, `Album` y las páginas, en `pagina.ts`) y **`core/services`** (`SeccionesService`, `EventosService`, `DocumentosService`, `NoticiasService`, `AlbumesService`, `PaginasService`). Leen `src/content/` a través de `core/services/contenido.ts`.
+- **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica), `albumes/` (enlaces a las fotos en Google Drive), `noticias/` (si no hay ninguna, la sección no sale en la portada) y `paginas/` (los textos de la portada, Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales).
 
-**Deuda consciente:** Conócenos, Contacto, Preinscripción, Jota-Joti y los legales todavía llevan el texto escrito a mano dentro del componente. Eso contradice la regla 1 de más abajo, y es temporal: se mueve a `src/content` con el mismo patrón que las ramas. Las páginas no lo avisan a la vista, así que no des una página por terminada solo porque lo parezca.
+**Deuda consciente:** quedan textos escritos dentro de componentes en la cabecera y el pie, Ramas, Calendario, Documentos, Acceso, el 404 y `mapa-conexiones`. En las páginas que ya leen de `content/paginas/` siguen en el componente los que van ligados a su funcionamiento: etiquetas, ayudas, errores y avisos del formulario, rótulos de las tarjetas de noticias y ramas, el `alt` de la foto de portada, el título y las coordenadas del mapa y el `<title>` de cada página (tarea 0.6). Que una página parezca terminada no significa que lo esté: los textos pendientes del kraal siguen siendo provisionales.
 
 El resto de `shared/ui/` se crea conforme avanza el Sprint 0 (ver [`docs/frontend/plan-trabajo.md`](../docs/frontend/plan-trabajo.md)).
 
@@ -122,12 +122,11 @@ frontend/
 │   │       └── [...not-found].page.ts        → 404
 │   │
 │   ├── content/                  # Lo que edita el kraal (y en fase 2, Decap CMS)
-│   │   ├── paginas/              # conocenos.md, inscripcion.md, contacto.md
+│   │   ├── paginas/              # portada.md, conocenos.md, contacto.md, privacidad.md… (textos de las páginas)
 │   │   ├── secciones/            # castores.md, lobatos.md, scouts.md, pioneros.md, rutas.md
 │   │   ├── noticias/             # 2026-10-12-salida-otono.md
 │   │   ├── eventos/              # 2026-11-08-acampada.md
-│   │   ├── documentos/           # autorizacion-salidas.md (apunta a public/documentos/*.pdf)
-│   │   └── legal/                # aviso-legal.md, privacidad.md, cookies.md, accesibilidad.md
+│   │   └── documentos/           # autorizacion-salidas.md (apunta a public/documentos/*.pdf)
 │   │
 │   └── styles.css                # Tailwind + tokens (@theme): colores del grupo y de secciones
 │
@@ -144,7 +143,7 @@ frontend/
 
 ## Formato del contenido (frontmatter)
 
-Las claves van en español y coinciden con los campos de `core/models`. El nombre del fichero es el `slug` (la URL): minúsculas, guiones, sin tildes. Las fechas, `AAAA-MM-DD`; mejor entre comillas, aunque el servicio acepta las dos formas. Un campo vacío o mal escrito no rompe el build, pero el elemento puede no salir: `npm test` lo detecta (`core/services/contenido.spec.ts`).
+Las claves van en español y coinciden con los campos de `core/models`. El nombre del fichero es el `slug` (la URL): minúsculas, guiones, sin tildes. Las fechas, `AAAA-MM-DD`; mejor entre comillas, aunque el servicio acepta las dos formas. Un campo vacío o mal escrito no rompe el build, pero el elemento puede no salir (o quedar un hueco): `npm test` lo detecta (`core/services/contenido.spec.ts`).
 
 **Rama** — `src/content/secciones/<slug>.md`. Solo los cinco slugs conocidos (`castores`, `lobatos`, `scouts`, `pioneros`, `rutas`); el color sale del token `--color-<slug>`, no del contenido.
 
@@ -160,7 +159,7 @@ queHacen:
 ---
 ```
 
-**Evento** — `src/content/eventos/<slug>.md`. Los pasados se ocultan solos.
+**Evento** — `src/content/eventos/<AAAA-MM-DD>-<slug>.md` (como los crea el backoffice). Los pasados se ocultan solos. Ojo: Analog convierte cada `.md` de `src/content` en una ruta, y si coincide con la de una página la deja en blanco (`eventos/joti-2026.md` tapaba `/eventos/joti-2026`); lo comprueba `src/app/rutas.spec.ts`.
 
 ```markdown
 ---
@@ -211,6 +210,21 @@ portadaAlt: Grupo de lobatos caminando por un hayedo, de espaldas
 
 Texto completo, opcional: **negrita**, listas, enlaces y fotos.
 ```
+
+**Página** — `src/content/paginas/<pagina>.md`: `portada`, `conocenos`, `contacto`, `preinscripcion`, `joti-2026`, `aviso-legal`, `privacidad`, `cookies` y `accesibilidad`. Todo va en el frontmatter (el cuerpo no se usa) y los campos de cada una están en `core/models/pagina.ts`.
+
+```markdown
+---
+titulo: Política de privacidad
+texto: >-
+  Estamos preparando este texto. Si mientras tanto tienes cualquier duda,
+  [escríbenos](/contacto).
+---
+```
+
+- En los textos que lo indica el modelo se puede usar `**negrita**` y `[enlace](destino)`. El destino, sin espacios, es una página (`/contacto`), un fichero de `public/` (`/documentos/x.pdf`), `https://…` o `mailto:…`; `npm test` avisa de los enlaces que no llevan a nada. Nada más: ni HTML ni otro Markdown.
+- `{horario}` y `{anyoFundacion}` se sustituyen por los datos de `core/grupo.ts`.
+- La carpeta tiene que ser `paginas/`: un `content/legal/privacidad.md` taparía la página `/legal/privacidad`.
 
 Lo normal es no escribir estos ficheros a mano, sino desde el **backoffice** (`public/backoffice/`, Sveltia CMS). En local: `npm run dev`, abre `http://localhost:5173/backoffice/index.html` en Chrome o Edge, pulsa «Trabajar con el repositorio local» y elige la carpeta raíz del repositorio (la que tiene `.git`). Al guardar escribe los `.md` y las fotos directamente en el proyecto, y la portada se recarga sola con la noticia nueva.
 
