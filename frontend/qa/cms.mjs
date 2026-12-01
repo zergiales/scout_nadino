@@ -74,6 +74,12 @@ async function intentar(nombre, n, elegir, valor) {
   await abrirEntrada(n);
   const antes = await leer(ruta);
   for (let i = 0; i < 6; i++) { const t = await pulsar(/^expand( all)?$/i); if (!t) break; await espera(500); }
+  // Los campos de abajo se pintan al llegar a ellos: bajar y desplegar.
+  for (let i = 0; i < 25; i++) {
+    await p.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.scrollHeight > e.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop += 500; });
+    await espera(250);
+    for (const b of await p.$$('[aria-expanded="false"]')) { const si = await b.evaluate((e) => e.checkVisibility() && /expand/i.test(e.getAttribute('aria-label') || e.textContent)); if (si) await b.click().catch(() => {}); }
+  }
   const c = await campos();
   console.log(`(${nombre}) valores: ${JSON.stringify(await Promise.all(c.map((x) => x.evaluate((e) => e.value.slice(0, 25)))))}`);
   console.log('(botones)', JSON.stringify([...new Set(await botones())]));
@@ -91,26 +97,10 @@ async function intentar(nombre, n, elegir, valor) {
   if (despues !== antes) console.log(despues.split('\n').slice(0, 12).join('\n'));
   await p.screenshot({ path: `qa-capturas/cms-${nombre.replace(/\W+/g, '-')}.png` });
 }
-await intentar('titulo vacio', 'privacidad', 'Política', '');
 await intentar('url sin https', 'joti-2026', 'https://www.jotajoti.info/', 'www.jotajoti.info');
 await intentar('url solo https', 'joti-2026', 'https://chat', 'https://');
 await intentar('url de modalidad vacia', 'portada', 'https://www.jotajoti.info/jota', '');
-await intentar('linea de la direccion vacia', 'contacto', 'Parroquia', '');
+await intentar('url de modalidad con espacios', 'portada', 'https://www.jotajoti.info/joti', 'https://www.jotajoti.info/con espacio');
 await intentar('punto de inscripciones vacio', 'portada', 'Para chicos', '');
-
-// ¿Se puede vaciar una lista entera?
-await p.goto(`${base}/backoffice/index.html#/collections/paginas`, { waitUntil: 'networkidle2' }); await espera(2000);
-await pulsar(/local repository|repositorio local/i); await espera(2000);
-await abrirEntrada('contacto');
-{
-  const ruta = 'frontend/src/content/paginas/contacto.md';
-  const antes = await leer(ruta);
-  let quitados = 0;
-  for (let i = 0; i < 12; i++) { const t = await pulsar(/^(remove|delete|quitar|eliminar)/i); if (!t) break; quitados++; await espera(500); }
-  console.log(`\n== vaciar listas de Contacto: pulsados ${quitados} botones de quitar; guardar = ${await pulsar(/^save$/i)}`); await espera(3000);
-  const despues = await leer(ruta);
-  console.log('fichero cambiado:', despues !== antes); console.log(despues);
-  console.log('mensajes:', ((await texto()).match(/[^|]*(required|must|at least|error)[^|]*/gi) ?? []).slice(0, 8));
-  console.log('(botones)', JSON.stringify([...new Set(await botones())]));
-}
+await intentar('parrafo vacio', 'joti-2026', 'En cada contacto', '');
 await nav.close();
