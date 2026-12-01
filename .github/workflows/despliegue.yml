@@ -68,6 +68,9 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Qué pide Sveltia a unpkg.com
+        run: node pruebas/sveltia.mjs
+
       - name: Páginas en un navegador, con la CSP puesta
         run: |
           npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
