@@ -1,0 +1,85 @@
+# AUXILIAR de QA para la PR #18 (cd2d4e1) + #16. No integrar. Sin secretos, sin publicar.
+name: QA aux 18b
+on:
+  push:
+    branches: [aux/qa-18b]
+permissions:
+  contents: read
+
+jobs:
+  combinada:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: ./qa/preparar.sh
+      - name: Construir
+        working-directory: despliegue
+        run: docker compose -f compose.prod.yaml -f compose.build.yaml build
+      - name: comprobar.sh
+        working-directory: despliegue
+        run: ./pruebas/comprobar.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: '24' }
+      - name: sveltia y navegador
+        working-directory: despliegue
+        run: |
+          node pruebas/sveltia.mjs
+          npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
+          HERRAMIENTAS="$RUNNER_TEMP/navegador" node pruebas/navegador.mjs https://localhost
+      - name: sondas
+        run: HERRAMIENTAS="$RUNNER_TEMP/navegador" node qa/sondas.mjs
+      - name: paquetes que nombra Sveltia
+        run: |
+          curl -sSfL https://unpkg.com/@sveltia/cms@0.233.0/dist/sveltia-cms.js -o "$RUNNER_TEMP/s.js"
+          echo "== apariciones de unpkg.com"; grep -oE '.{0,120}unpkg\.com.{0,120}' "$RUNNER_TEMP/s.js"
+          echo "== usos de la funcion que monta la URL"
+          grep -oE '.{0,60}(import\(|await [A-Za-z_$]{1,4}\()[`"][@a-z][^`"]{0,40}[`"][^;]{0,80}' "$RUNNER_TEMP/s.js" | head -60
+          echo "== eval"; grep -oE '.{0,60}(new Function\(|[^.A-Za-z_]eval\().{0,60}' "$RUNNER_TEMP/s.js" | head -20
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with: { distribution: temurin, java-version: '25' }
+      - name: tests del backend
+        working-directory: backend/auth-service
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+  mutacion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [sin-wasm, sin-pdf, sin-detector, unpkg-entero, sin-corte-chunked, con-usuario, superusuario, sin-memoria, sin-solo-lectura, sin-endurecimiento, web-ve-auth, sin-persistencia, sin-assets]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: ./qa/preparar.sh
+      - run: python3 qa/mutar.py ${{ matrix.m }} && git diff --stat
+      - name: Construir
+        working-directory: despliegue
+        run: docker compose -f compose.prod.yaml -f compose.build.yaml build
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: '24' }
+      - name: Pruebas sobre la mutacion
+        working-directory: despliegue
+        env:
+          M: ${{ matrix.m }}
+        run: |
+          set +e
+          navegador() {
+            npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
+            HERRAMIENTAS="$RUNNER_TEMP/navegador" node pruebas/navegador.mjs https://localhost > /tmp/n.log 2>&1; n=$?
+            cat /tmp/n.log; echo "RESULTADO $M navegador.mjs exit=$n"
+          }
+          comprobar() {
+            ./pruebas/comprobar.sh > /tmp/c.log 2>&1; k=$?
+            grep -E '^(== |ok .*bytes|info |FALLO|Todas)' /tmp/c.log | tail -30
+            echo "RESULTADO $M comprobar.sh exit=$k $(grep -E 'FALLO:' /tmp/c.log | head -1)"
+          }
+          case "$M" in
+            sin-wasm|sin-pdf|sin-detector|unpkg-entero)
+              node pruebas/sveltia.mjs; echo "RESULTADO $M sveltia.mjs exit=$?"
+              docker compose -f compose.prod.yaml up -d --wait --wait-timeout 240; navegador ;;
+            sin-assets) comprobar; docker compose -f compose.prod.yaml up -d --wait --wait-timeout 240; navegador ;;
+            *) comprobar ;;
+          esac
