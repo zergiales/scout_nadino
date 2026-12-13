@@ -1,0 +1,95 @@
+# Entrada desde internet (ADR-0005). Se copia a mano al servidor: nunca se
+# actualiza solo.
+{
+	# Dentro del contenedor se usan puertos altos para no necesitar permisos;
+	# el Compose publica 80 -> 8080 y 443 -> 8443.
+	http_port 8080
+	https_port 8443
+	admin off
+	persist_config off
+	# Con «localhost» crea un certificado propio; no hay dónde instalarlo.
+	skip_install_trust
+	servers {
+		# Sin HTTP/3: solo se abren puertos TCP en el router.
+		protocols h1 h2
+	}
+}
+
+# Comprobación de salud del contenedor. Este puerto no se publica.
+http://:2000 {
+	respond 200
+}
+
+# Cabeceras de todas las respuestas. Al llevar borrados se aplican al final, así
+# que sustituyen a las que mande auth-service.
+(cabeceras) {
+	header {
+		# Sin includeSubDomains (ADR-0005). 30 días mientras se estrena.
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-Via
+	}
+}
+
+# Tamaño máximo de petición. La primera regla responde 413 según el tamaño
+# anunciado (más de 16384 bytes); la segunda corta los envíos que no lo anuncian.
+(limite_cuerpo) {
+	@grande header_regexp Content-Length ^0*(1638[5-9]|1639[0-9]|16[4-9][0-9]{2}|1[7-9][0-9]{3}|[2-9][0-9]{4}|[1-9][0-9]{5,})$
+	respond @grande 413
+	request_body {
+		max_size 16KiB
+	}
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+	import cabeceras
+
+	# Errores del propio Caddy (p. ej. 502 con el servicio parado): sin esto
+	# saldrían sin las cabeceras.
+	handle_errors {
+		import cabeceras
+		respond "{err.status_code} {err.status_text}"
+	}
+
+	# Política de seguridad de contenido. «+» añade una cabecera sin pisar la de
+	# la imagen «web», que limita los scripts en línea a sus huellas; el
+	# navegador exige cumplir las dos. Esta fija desde qué sitios se puede
+	# cargar y conectar, y no cambia sola. Su 'unsafe-inline' está aceptado: ver
+	# «Política de seguridad de contenido» en el README.
+	@publica not path /backoffice /backoffice/* /api/* /cms/*
+	header @publica +Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+	# El backoffice carga Sveltia desde unpkg.com (con su huella en la página),
+	# sus tipografías desde cdn.jsdelivr.net, y habla con GitHub. Falta probarlo
+	# con una sesión real. script-src solo admite los paquetes que Sveltia pide
+	# con esta configuración, cada uno con su versión; al cambiar la de
+	# frontend/public/backoffice/index.html hay que revisarlos (README).
+	# 'wasm-unsafe-eval' permite WebAssembly (fotos HEIC y WebP), no eval().
+	@backoffice path /backoffice /backoffice/*
+	header @backoffice +Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com/@sveltia/cms@0.233.0/ https://unpkg.com/@sveltia/ui@0.80.2/ https://unpkg.com/@shikijs/langs@4.5.0/ https://unpkg.com/@shikijs/themes@4.5.0/ https://unpkg.com/pdfjs-dist@6.4.299/ https://unpkg.com/@discourse/heic@1.0.0/ https://unpkg.com/@jsquash/webp@1.5.0/ https://unpkg.com/wasm-feature-detect@%5E1.2.11 https://unpkg.com/exifr@7.1.3/ https://unpkg.com/turndown@7.2.4/; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' blob: data: https://*.githubusercontent.com; media-src 'self' blob:; connect-src 'self' blob: data: https://unpkg.com https://cdn.jsdelivr.net https://api.github.com https://www.githubstatus.com; frame-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+	# Estado del servicio, sin detalles. /actuator no se publica.
+	handle /api/salud {
+		rewrite * /actuator/health
+		reverse_proxy auth-service:8080
+	}
+
+	handle /api/* {
+		import limite_cuerpo
+		reverse_proxy auth-service:8080
+	}
+
+	handle /cms/* {
+		import limite_cuerpo
+		reverse_proxy auth-service:8080
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+}
