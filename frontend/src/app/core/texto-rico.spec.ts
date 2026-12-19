@@ -22,6 +22,13 @@ describe('trocear()', () => {
     }
   });
 
+  it('admite paréntesis en el nombre de un fichero', () => {
+    expect(trocear('[Ficha](/documentos/ficha(1).pdf).')).toEqual([
+      { tipo: 'directo', texto: 'Ficha', url: '/documentos/ficha(1).pdf' },
+      { tipo: 'texto', texto: '.' },
+    ]);
+  });
+
   it('reconoce los enlaces externos', () => {
     expect(trocear('[Web](https://www.jotajoti.info/)')).toEqual([
       { tipo: 'externo', texto: 'Web', url: 'https://www.jotajoti.info/' },

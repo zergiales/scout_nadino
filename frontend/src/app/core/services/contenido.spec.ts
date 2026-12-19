@@ -142,19 +142,30 @@ const PUBLICOS = Object.keys(import.meta.glob('/public/**/*', { query: '?url' })
   fichero.replace(/^\/public/, ''),
 );
 
+/** Un destino con «%XX» mal escrito se deja como está: saldrá como que no existe. */
+function sinCodificar(ruta: string): string {
+  try {
+    return decodeURIComponent(ruta);
+  } catch {
+    return ruta;
+  }
+}
+
 /** Lo que se vería mal en un texto: formato a medias o enlaces que no llevan a nada. */
-function fallosDeFormato(texto: string, admiteFormato: boolean): string[] {
+function fallosDeFormato(texto: string, admiteFormato: boolean, publicos = PUBLICOS): string[] {
   if (!admiteFormato) {
     return /\*\*|\]\s*\(/.test(texto) ? [`aquí no se admite formato: ${texto}`] : [];
   }
   const fallos = trocear(texto)
     .filter((trozo) => trozo.tipo === 'texto' && /\*\*|\]\s*\(/.test(trozo.texto))
     .map((trozo) => `formato mal escrito: ${trozo.texto}`);
-  for (const [, destino] of texto.matchAll(/\]\(([^)\s]+)\)/g)) {
-    const [enlace] = trocear(`[x](${destino})`);
+  // Los destinos se sacan con trocear(), para entenderlos igual que la web.
+  for (const [marca, destino] of texto.matchAll(/\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g)) {
+    const [enlace] = trocear(`[x${marca}`);
     if (enlace.tipo === 'interno' || enlace.tipo === 'directo') {
-      const ruta = destino.split(/[?#]/)[0].replace(/(?<=.)\/$/, '');
-      if (!RUTAS.includes(ruta) && !PUBLICOS.includes(ruta)) {
+      // «ficha%20salud.pdf» es el fichero «ficha salud.pdf».
+      const ruta = sinCodificar(destino.split(/[?#]/)[0].replace(/(?<=.)\/$/, ''));
+      if (!RUTAS.includes(ruta) && !publicos.includes(ruta)) {
         fallos.push(`no existe: ${destino}`);
       }
     } else if (enlace.tipo !== 'externo') {
@@ -274,10 +285,12 @@ describe('Servicios de contenido, con datos fijos', () => {
   });
 
   it('fallosDeFormato(): señala los enlaces rotos y los que se quedarían en texto', () => {
+    // Ficheros inventados: los de public/ se pueden borrar desde el backoffice.
+    const publicos = ['/documentos/ejemplo.pdf', '/documentos/ficha (1).pdf'];
     const bien =
-      '**A** [b](/contacto) [c](/ramas#lobatos) [d](/documentos/autorizacion-generica.pdf) ' +
-      '[e](https://example.org) [f](mailto:a@example.org) [g](/)';
-    expect(fallosDeFormato(bien, true)).toEqual([]);
+      '**A** [b](/contacto) [c](/ramas#lobatos) [d](/documentos/ejemplo.pdf) ' +
+      '[e](https://example.org) [f](mailto:a@example.org) [g](/) [h](/documentos/ficha%20(1).pdf)';
+    expect(fallosDeFormato(bien, true, publicos)).toEqual([]);
 
     for (const mal of [
       '[a](/no-existe)',
@@ -287,9 +300,10 @@ describe('Servicios de contenido, con datos fijos', () => {
       '[a](http://example.org)',
       '[a] (/contacto)',
       '[a](/con espacio.pdf)',
+      '[a](/documentos/mal%.pdf)',
       '**sin cerrar',
     ]) {
-      expect(fallosDeFormato(mal, true), mal).not.toEqual([]);
+      expect(fallosDeFormato(mal, true, publicos), mal).not.toEqual([]);
     }
     expect(fallosDeFormato('[a](/contacto)', false)).not.toEqual([]);
   });

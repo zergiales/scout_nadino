@@ -11,7 +11,8 @@ export type Trozo =
   | { tipo: 'interno'; texto: string; ruta: string }
   | { tipo: 'directo' | 'externo'; texto: string; url: string };
 
-const MARCAS = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+// El destino puede llevar paréntesis si van en pareja: «/documentos/ficha(1).pdf».
+const MARCAS = /\*\*(.+?)\*\*|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
 
 function enlace(texto: string, destino: string): Trozo {
   // «//otra.web» y «/\otra.web» no son rutas de esta web.
