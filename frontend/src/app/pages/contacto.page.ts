@@ -1,8 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RouteMeta } from '@analogjs/router';
 
 import { CORREO_GRUPO, HORARIO_REUNIONES } from '../core/grupo';
+import { PaginasService } from '../core/services/paginas.service';
+import { TextoRico } from '../shared/ui/texto-rico';
 
 export const routeMeta: RouteMeta = {
   title: 'Contacto · Grupo Scout Nadino',
@@ -16,25 +18,27 @@ export const routeMeta: RouteMeta = {
  * Google instala cookies y obligaría a poner un banner de consentimiento en
  * todo el sitio. La dirección está también en texto, porque un mapa
  * incrustado no lo lee un lector de pantalla.
+ *
+ * Los textos vienen de `src/content/paginas/contacto.md`; el correo y el
+ * horario, de `core/grupo.ts`.
  */
 @Component({
   selector: 'app-contacto',
-  imports: [RouterLink],
+  imports: [RouterLink, TextoRico],
   template: `
+    @let p = pagina();
     <section class="relative isolate">
       <div
         aria-hidden="true"
         class="absolute -top-10 -left-20 -z-10 h-72 w-72 rounded-full bg-marca/25 blur-3xl"
       ></div>
       <h1 class="m-0 text-4xl font-extrabold text-marca sm:text-5xl">
-        Contacto
+        {{ p.titulo }}
       </h1>
-      <p class="mt-4 max-w-2xl text-lg text-tinta-suave sm:text-xl">
-        Escríbenos o pásate por el local un sábado de 11:30 a 13:35. Si lo que
-        quieres es apuntar a tu
-        hijo o hija, es más rápida la
-        <a routerLink="/preinscripcion" class="font-bold text-marca">preinscripción</a>.
-      </p>
+      <p
+        class="mt-4 max-w-2xl text-lg text-tinta-suave sm:text-xl"
+        [appTextoRico]="p.intro"
+      ></p>
     </section>
 
 
@@ -46,7 +50,7 @@ export const routeMeta: RouteMeta = {
 
       <!-- Datos -->
       <div class="flex flex-col gap-4 md:col-span-2">
-        @for (dato of datos; track dato.titulo) {
+        @for (dato of datos; track dato.id) {
           <section
             [attr.aria-labelledby]="'dato-' + dato.id"
             class="flex gap-4 rounded-3xl border border-superficie/80 bg-superficie/60 p-5 shadow-sm backdrop-blur-xl"
@@ -70,13 +74,16 @@ export const routeMeta: RouteMeta = {
             </span>
             <div>
               <h2 [id]="'dato-' + dato.id" class="m-0 text-base font-bold text-marca">
-                {{ dato.titulo }}
+                {{ p.datos[dato.id].titulo }}
               </h2>
               @if (dato.id === 'direccion') {
                 <address class="mt-1 text-tinta not-italic">
-                  Parroquia de la Santa Cruz<br />
-                  Av. de la Constitución, 1<br />
-                  19200 Azuqueca de Henares (Guadalajara)
+                  @for (linea of p.datos.direccion.lineas; track $index) {
+                    @if (!$first) {
+                      <br />
+                    }
+                    {{ linea }}
+                  }
                 </address>
               } @else if (dato.id === 'correo') {
                 <!-- Texto real y enlace mailto: la web antigua lo tenía como
@@ -99,7 +106,7 @@ export const routeMeta: RouteMeta = {
         aria-labelledby="titulo-mapa"
         class="flex flex-col rounded-3xl border border-superficie/80 bg-superficie/60 p-3 shadow-sm backdrop-blur-xl md:col-span-3"
       >
-        <h2 id="titulo-mapa" class="sr-only">En el mapa</h2>
+        <h2 id="titulo-mapa" class="sr-only">{{ p.mapa.titulo }}</h2>
         <iframe
           title="Mapa con la ubicación del local del grupo, en la Parroquia de la Santa Cruz de Azuqueca de Henares"
           src="https://www.openstreetmap.org/export/embed.html?bbox=-3.2755%2C40.5607%2C-3.2595%2C40.5687&amp;layer=mapnik&amp;marker=40.564693%2C-3.267574"
@@ -112,7 +119,7 @@ export const routeMeta: RouteMeta = {
             rel="noopener noreferrer"
             class="font-bold text-marca"
           >
-            Ver el mapa más grande
+            {{ p.mapa.enlace }}
           </a>
         </p>
       </section>
@@ -121,84 +128,47 @@ export const routeMeta: RouteMeta = {
     <!-- Según lo que necesites -->
     <section aria-labelledby="titulo-necesidades" class="mt-16">
       <h2 id="titulo-necesidades" class="m-0 text-3xl font-extrabold text-marca">
-        Según lo que necesites
+        {{ p.necesidades.titulo }}
       </h2>
       <dl class="mt-6 grid gap-4 sm:grid-cols-2">
-        <div
-          class="aparece-al-scroll rounded-3xl border border-superficie/80 bg-superficie/60 p-6 shadow-sm backdrop-blur-xl"
-        >
-          <dt class="text-lg font-bold text-tinta">
-            Quiero apuntar a mi hijo o hija
-          </dt>
-          <dd class="mt-1 mb-0 text-tinta-suave">
-            Rellena la
-            <a routerLink="/preinscripcion" class="font-bold text-marca">preinscripción</a>
-            y te llamamos nosotros.
-          </dd>
-        </div>
-        <div
-          class="aparece-al-scroll rounded-3xl border border-superficie/80 bg-superficie/60 p-6 shadow-sm backdrop-blur-xl"
-        >
-          <dt class="text-lg font-bold text-tinta">
-            Quiero ser monitor o monitora
-          </dt>
-          <dd class="mt-1 mb-0 text-tinta-suave">
-            Escríbenos contando un poco de ti. No hace falta haber sido scout.
-          </dd>
-        </div>
-        <div
-          class="aparece-al-scroll rounded-3xl border border-superficie/80 bg-superficie/60 p-6 shadow-sm backdrop-blur-xl"
-        >
-          <dt class="text-lg font-bold text-tinta">
-            Soy antiguo miembro del grupo
-          </dt>
-          <dd class="mt-1 mb-0 text-tinta-suave">
-            Escríbenos: si tienes fotos o recuerdos del grupo, nos interesan.
-          </dd>
-        </div>
-        <div
-          class="aparece-al-scroll rounded-3xl border border-superficie/80 bg-superficie/60 p-6 shadow-sm backdrop-blur-xl"
-        >
-          <dt class="text-lg font-bold text-tinta">
-            Quiero avisar de un problema con esta web
-          </dt>
-          <dd class="mt-1 mb-0 text-tinta-suave">
-            Mira la
-            <a routerLink="/legal/accesibilidad" class="font-bold text-marca">
-              declaración de accesibilidad
-            </a>
-            y cuéntanoslo.
-          </dd>
-        </div>
+        @for (caso of p.necesidades.casos; track $index) {
+          <div
+            class="aparece-al-scroll rounded-3xl border border-superficie/80 bg-superficie/60 p-6 shadow-sm backdrop-blur-xl"
+          >
+            <dt class="text-lg font-bold text-tinta">
+              {{ caso.pregunta }}
+            </dt>
+            <dd class="mt-1 mb-0 text-tinta-suave" [appTextoRico]="caso.respuesta"></dd>
+          </div>
+        }
       </dl>
     </section>
   `,
 })
 export default class ContactoPage {
+  protected readonly pagina = inject(PaginasService).contacto;
   protected readonly correo = CORREO_GRUPO;
   protected readonly horario = HORARIO_REUNIONES;
 
   // Iconos con el trazo de Lucide (ISC).
+  // Las tres tarjetas son fijas; sus títulos vienen del contenido.
   protected readonly datos = [
     {
-      id: 'direccion',
-      titulo: 'Dónde estamos',
+      id: 'direccion' as const,
       icono: [
         'M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0',
         'M12 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
       ],
     },
     {
-      id: 'correo',
-      titulo: 'Escríbenos',
+      id: 'correo' as const,
       icono: [
         'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
         'm22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
       ],
     },
     {
-      id: 'reuniones',
-      titulo: 'Reuniones',
+      id: 'reuniones' as const,
       icono: ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20', 'M12 6v6l4 2'],
     },
   ];

@@ -48,3 +48,7 @@ Thumbs.db
 
 # Vitest output
 .vitest/
+
+# Informes de Lighthouse (ci/lighthouserc.cjs)
+/.lighthouseci/
+/lighthouse-informes/

@@ -3,6 +3,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { RouteMeta } from '@analogjs/router';
 
+import { PaginasService } from '../core/services/paginas.service';
+import { TextoRico } from '../shared/ui/texto-rico';
 
 export const routeMeta: RouteMeta = {
   title: 'Preinscripción · Grupo Scout Nadino',
@@ -21,11 +23,17 @@ interface ErrorResumen {
  *
  * El envío NO está conectado: una web estática no puede recibir datos. Cuando
  * se decida el destino, el envío saldrá de un servicio de `core/services`.
+ *
+ * Los textos que rodean al formulario vienen de
+ * `src/content/paginas/preinscripcion.md`. Las etiquetas, las ayudas y los
+ * errores se quedan aquí, con sus campos: cambiarlos puede cambiar qué datos
+ * se piden.
  */
 @Component({
   selector: 'app-preinscripcion',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TextoRico],
   template: `
+    @let p = pagina();
     <section class="relative isolate">
       <div
         aria-hidden="true"
@@ -34,16 +42,15 @@ interface ErrorResumen {
       <p
         class="m-0 inline-block rounded-full bg-marca px-3 py-1 text-sm font-bold text-sobre-marca"
       >
-        Ronda 2026-2027
+        {{ p.etiqueta }}
       </p>
       <h1 class="mt-4 mb-0 text-4xl font-extrabold text-marca sm:text-5xl">
-        Preinscripción
+        {{ p.titulo }}
       </h1>
-      <p class="mt-4 max-w-2xl text-lg text-tinta-suave sm:text-xl">
-        Déjanos tus datos y te llamamos para contarte cómo funciona el grupo y
-        si hay plaza en la rama que le corresponde. Esto <strong>no</strong> es
-        la inscripción: no te compromete a nada.
-      </p>
+      <p
+        class="mt-4 max-w-2xl text-lg text-tinta-suave sm:text-xl"
+        [appTextoRico]="p.intro"
+      ></p>
     </section>
 
 
@@ -238,10 +245,10 @@ interface ErrorResumen {
         class="rounded-3xl bg-marca-suave p-6 sm:p-8 lg:sticky lg:top-28"
       >
         <h2 id="titulo-pasos" class="m-0 text-xl font-extrabold text-marca">
-          Cómo funciona
+          {{ p.pasos.titulo }}
         </h2>
         <ol class="mt-5 mb-0 flex list-none flex-col gap-5 p-0">
-          @for (paso of pasos; track paso.titulo; let i = $index) {
+          @for (paso of p.pasos.lista; track $index; let i = $index) {
             <li class="flex gap-4">
               <span
                 aria-hidden="true"
@@ -259,8 +266,7 @@ interface ErrorResumen {
           }
         </ol>
         <p class="mt-6 mb-0 border-t border-marca/20 pt-4 text-sm text-tinta-suave">
-          Solo pedimos lo imprescindible. Los datos del niño o la niña se
-          recogen en persona al formalizar la inscripción, nunca por la web.
+          {{ p.pasos.nota }}
         </p>
       </aside>
     </div>
@@ -270,24 +276,13 @@ export default class PreinscripcionPage {
   private readonly fb = inject(FormBuilder);
   private readonly resumen = viewChild<ElementRef<HTMLElement>>('resumen');
 
+  protected readonly pagina = inject(PaginasService).preinscripcion;
   protected readonly enviado = signal(false);
   protected readonly errores = signal<ErrorResumen[]>([]);
 
   /** Mismo aspecto para todos los campos de texto; en rojo si tienen error. */
   protected readonly claseCampo =
     'w-full rounded-xl border-2 border-borde bg-superficie/80 px-4 py-3 text-tinta transition-colors duration-300 ease-suave hover:border-marca-claro focus:border-marca aria-invalid:border-error aria-invalid:bg-error-suave';
-
-  protected readonly pasos = [
-    { titulo: 'Rellenas este formulario', texto: 'Son dos minutos.' },
-    {
-      titulo: 'Te llamamos',
-      texto: 'Te contamos cómo funciona el grupo y si hay plaza.',
-    },
-    {
-      titulo: 'Formalizáis la inscripción',
-      texto: 'En persona, en el local, con el resto de datos.',
-    },
-  ];
 
   protected readonly formulario = this.fb.nonNullable.group({
     adulto: ['', Validators.required],
