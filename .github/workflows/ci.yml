@@ -43,7 +43,12 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
+      # Aunque falle el lint, se pasan los tests: así se ven todos los fallos a la vez.
       - name: Tests
+        if: ${{ !cancelled() }}
         run: npm test -- --run
 
       # Aunque fallen los tests, se compila: así se sabe si además se rompe el build.

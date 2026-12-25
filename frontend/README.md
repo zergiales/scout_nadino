@@ -20,6 +20,7 @@ Otros comandos:
 npm run build          # → dist/analog/public/ (HTML prerenderizado)
 npm run preview        # sirve ese dist/ en localhost:4173, para ver el resultado real del build
 npm test -- --run      # tests una pasada; sin --run queda en modo watch
+npm run lint           # ESLint: TypeScript y plantillas, con las reglas de accesibilidad
 npm run ng             # Angular CLI local
 ```
 
