@@ -160,7 +160,7 @@ queHacen:
 ---
 ```
 
-**Evento** — `src/content/eventos/<slug>.md`. Los pasados se ocultan solos.
+**Evento** — `src/content/eventos/<AAAA-MM-DD>-<slug>.md` (como los crea el backoffice). Los pasados se ocultan solos. Ojo: Analog convierte cada `.md` de `src/content` en una ruta, y si coincide con la de una página la deja en blanco (`eventos/joti-2026.md` tapaba `/eventos/joti-2026`); lo comprueba `src/app/rutas.spec.ts`.
 
 ```markdown
 ---

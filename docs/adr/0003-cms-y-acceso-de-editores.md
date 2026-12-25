@@ -78,7 +78,7 @@ Lo que sugiere la pantalla `/acceso` actual: cuentas nuestras, base de datos y u
 
 - **Más fácil:** publicar sin saber Git; dar y quitar acceso; deshacer errores; seguir con 0 € y sin servidor.
 - **Más difícil:** quien edite necesita una cuenta de GitHub, y alguien con permisos de administración en el repo tiene que darle acceso.
-- **Depende de** la tarea 0.4 (modelos y servicios) y de que el contenido viva de verdad en `src/content`: hoy casi todo el texto está escrito dentro de los componentes, y el CMS solo puede editar Markdown. También depende de la 0.8 (despliegue en Cloudflare Pages).
+- **Depende de** la tarea 0.4 (modelos y servicios) y de que el contenido viva de verdad en `src/content`: hoy casi todo el texto está escrito dentro de los componentes, y el CMS solo puede editar Markdown. También depende de la 0.8 (despliegue en Cloudflare Pages). → **Enmendada**: despliegue en servidor propio ([enmienda 4](#enmienda-4-servidor-propio-en-lugar-de-cloudflare-01122026)).
 - **Riesgo:** se publica una foto sin autorización. **Mitigación:** la norma está escrita en el propio formulario del CMS (texto de ayuda del campo de imagen) y en la guía de quien edita; si pasa, se revierte el commit. Que el repositorio de GitHub sea **privado** reduce la exposición del historial (la web sigue siendo pública).
 - **Riesgo:** se filtra el secreto de la OAuth App. **Mitigación:** vive como secreto en Cloudflare, nunca en el repo. Con él no se puede escribir en el repo: hace falta además la sesión de un colaborador.
 
