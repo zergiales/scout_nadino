@@ -1,3 +1,7 @@
 spring:
   application:
     name: auth-service
+  session:
+    jdbc:
+      # Las tablas las crea Flyway (V2__spring_session.sql).
+      initialize-schema: never

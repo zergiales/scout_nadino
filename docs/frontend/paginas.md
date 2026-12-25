@@ -4,19 +4,19 @@ Prioridad: **P0** = imprescindible para lanzar (MVP) · **P1** = justo después 
 
 | Página | Ruta | Prioridad | Contenido | Fuente de datos |
 |---|---|---|---|---|
-| Inicio | `/` | P0 | Presentación breve, secciones por edades, próximos eventos (si hay), llamada a inscribirse | Markdown + servicios |
+| Inicio | `/` | P0 | Presentación breve, secciones por edades, próximos eventos (si hay), llamada a inscribirse | `content/paginas/portada.md` + servicios |
 | Conócenos | `/conocenos` | P0 | Historia del grupo, método scout, kraal, asociación (Scouts de Guadalajara / MSC), dónde está el local | `content/paginas/conocenos.md` |
 | Ramas | `/ramas` | P0 | Un desplegable por rama: edades, color, qué hacen, horario de reuniones. Sin página de detalle por rama | `content/secciones/*.md` |
 | Preinscripción | `/preinscripcion` | P0 | Formulario propio: adulto de contacto, correo, teléfono, año de nacimiento del educando y observaciones. Más plazos, cuotas y documentación | `content/paginas/preinscripcion.md` + formulario |
 | Contacto | `/contacto` | P0 | Correo, dirección del local, horario, redes sociales. Sin formulario en fase 1 | `content/paginas/contacto.md` |
-| Aviso legal | `/legal/aviso-legal` | P0 | Obligatorio | Markdown |
-| Privacidad | `/legal/privacidad` | P0 | Obligatorio (RGPD) | Markdown |
-| Cookies | `/legal/cookies` | P0 | Obligatorio si hay cookies; si no, declararlo | Markdown |
-| Accesibilidad | `/legal/accesibilidad` | P0 | Declaración de accesibilidad y contacto para incidencias | Markdown |
+| Aviso legal | `/legal/aviso-legal` | P0 | Obligatorio | `content/paginas/aviso-legal.md` |
+| Privacidad | `/legal/privacidad` | P0 | Obligatorio (RGPD) | `content/paginas/privacidad.md` |
+| Cookies | `/legal/cookies` | P0 | Obligatorio si hay cookies; si no, declararlo | `content/paginas/cookies.md` |
+| Accesibilidad | `/legal/accesibilidad` | P0 | Declaración de accesibilidad y contacto para incidencias | `content/paginas/accesibilidad.md` |
 | No encontrada | `/**` | P0 | 404 con enlaces útiles | — |
 | Noticias | — (sección de `/`) | P1 | **Sin página propia** (decisión del grupo, 25/10/2026): las tres últimas salen en la portada, debajo de la foto, con fecha, rama y resumen; el texto completo se despliega dentro de la tarjeta («Leer la noticia»). Sin listado ni detalle | `content/noticias/*.md` |
 | Calendario | `/eventos` | P1 | Próximos eventos y ya celebrados, en lista (no rejilla de calendario: es más accesible) | `content/eventos/*.md` |
-| Jota-Joti | `/eventos/joti-2026` | P0 | Fechas, JID del grupo, cómo participar y enlaces. Una página por edición | `content/eventos/joti-<año>.md` |
+| Jota-Joti | `/eventos/joti-2026` | P0 | Fechas, JID del grupo, cómo participar y enlaces. Una página por edición | `content/paginas/joti-2026.md` (otra edición pide además página y colección en código); en el calendario, `content/eventos/<fecha>-joti-<año>.md` |
 | Documentos | `/documentos` | P1 | Autorizaciones, circulares, listas de material (PDF) y, al final, «Fotos»: enlaces a las carpetas de Google Drive de cada actividad (`content/albumes/`) | `public/documentos/` + lista en la página; fase 3: base de datos vía API |
 | Acceso al backoffice | `/acceso` | P0 (puerta) / P2 (login real) | Formulario de usuario y contraseña que manda a `/backoffice/index.html` (Sveltia CMS, fuera de Angular). **Hoy no comprueba la contraseña**: protege la cuenta de GitHub que pide el backoffice. En la fase 3, `AccesoService` llamará a `auth-service` (ADR-0003, enmienda 2). `noindex` | — (fase 3: `auth-service`) |
 | Área privada | `/privado/**` | P2 | Gestión para monitores, tras el login | `auth-service` + API |
