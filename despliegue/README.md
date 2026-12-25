@@ -1,6 +1,6 @@
 # Puesta en marcha en Debian
 
-Decisiones y motivos: [ADR-0005](../docs/adr/0005-despliegue.md) (propuesto, en la [PR #17](https://github.com/zergiales/scout_nadino/pull/17)).
+Decisiones y motivos: [ADR-0005](../docs/adr/0005-despliegue.md) (propuesto).
 
 > **No abras los puertos del router hasta cumplir todo el punto 10 del ADR-0005** y tener la aprobación de Sergio. Estos pasos se han probado en el CI (Ubuntu), **no en un servidor Debian**.
 
@@ -155,8 +155,6 @@ Pasar PostgreSQL a otra versión mayor (19) necesita volcar y restaurar los dato
 - Copias de seguridad cifradas y restauración probada. **Hoy no hay ninguna.**
 - Límite de intentos en `/api/acceso` y `/api/preinscripcion`: lo pone `auth-service`, que aún no tiene esas rutas.
 - Secretos de la GitHub App, SMTP y DNS dinámico: se añadirán igual que los dos actuales cuando se usen.
-- Hasta que estén las migraciones de Flyway (DEV-13), una petición a `/api` o `/cms` que intente abrir sesión responde 500.
-- `/eventos/joti-2026` sale en blanco con el código actual de `Develop`; lo arregla la [PR #9](https://github.com/zergiales/scout_nadino/pull/9). El workflow solo avisa.
 - El límite de 16 KB vale también para `/cms/*`. Si `auth-service` llega a reenviar las subidas a GitHub (ADR-0004, opción 3C), habrá que subirlo.
 - Probar el backoffice publicando de verdad con la política de seguridad de contenido puesta.
 - Plan B sin abrir puertos (Tailscale Funnel): no está preparado.
