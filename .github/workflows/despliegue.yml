@@ -1,0 +1,87 @@
+# Comprueba las imágenes y el Compose de producción (ADR-0005). NO publica
+# imágenes ni despliega nada, y no usa secretos: la contraseña de PostgreSQL se
+# genera en cada ejecución. Las acciones van fijadas por commit.
+name: Imágenes y Compose
+
+on:
+  pull_request:
+    branches: [main, Develop]
+    paths:
+      - 'despliegue/**'
+      - 'frontend/**'
+      - 'backend/auth-service/**'
+      - '.github/workflows/despliegue.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: despliegue-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Construir, levantar y comprobar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: despliegue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Igual que en el README, con contraseñas de usar y tirar.
+      - name: Preparar .env, carpetas y secretos
+        run: |
+          base="$RUNNER_TEMP/nadino"
+          sudo install -d -m 700 "$base/secretos"
+          sudo install -d -m 700 -o 10001 -g 10001 "$base/caddy"
+          for clave in clave_postgres clave_auth; do
+            openssl rand -hex 32 | sudo tee "$base/secretos/$clave" > /dev/null
+            sudo chown root:10100 "$base/secretos/$clave"
+            sudo chmod 440 "$base/secretos/$clave"
+          done
+          sed -e "s|/srv/nadino|$base|" .env.example > .env
+
+      - name: Validar los Compose y los Caddyfile
+        run: |
+          docker compose -f compose.prod.yaml config --quiet
+          docker compose -f compose.prod.yaml -f compose.build.yaml config --quiet
+          docker compose -f compose.prod.yaml run --rm --no-deps -T caddy \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Construir las imágenes
+        run: docker compose -f compose.prod.yaml -f compose.build.yaml build
+
+      - name: Las pruebas se niegan a correr con un dominio real
+        run: |
+          if DOMINIO=ejemplo.invalid ./pruebas/comprobar.sh; then exit 1; fi
+          [ -z "$(docker compose -f compose.prod.yaml ps --all -q)" ]
+
+      - name: Healthchecks, rutas, usuarios y aislamiento
+        run: ./pruebas/comprobar.sh
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Las rutas de unpkg.com de la política son las que pide Sveltia
+        run: node pruebas/sveltia.mjs
+
+      - name: Páginas en un navegador, con la CSP puesta
+        run: |
+          npm install --prefix "$RUNNER_TEMP/navegador" --no-audit --no-fund puppeteer-core@24.43.1
+          HERRAMIENTAS="$RUNNER_TEMP/navegador" node pruebas/navegador.mjs https://localhost
+
+      - name: Registros de los contenedores
+        if: failure()
+        run: |
+          docker compose -f compose.prod.yaml ps --all
+          docker compose -f compose.prod.yaml logs --no-color --tail 200
+
+      - name: Parar
+        if: always()
+        run: docker compose -f compose.prod.yaml down --volumes
