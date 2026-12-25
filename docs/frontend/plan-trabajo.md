@@ -1,6 +1,6 @@
 # Plan de trabajo del frontend
 
-Última revisión: 01/12/2026.
+Última revisión: 25/12/2026.
 
 ## Orden
 
@@ -20,12 +20,11 @@ Lanzamiento MVP (A + B + D)  →  Bloque C  →  Fase 2: CMS (Sveltia, ADR-0003)
 
 ## Próximos pasos
 
-En este orden. Los dos primeros no dependen de nadie más que de quien programa.
+En este orden. El primero no depende de nadie más que de quien programa.
 
-1. **Terminar el CI (0.7).** Falta el lint. Tests, build, axe y Lighthouse ya se ejecutan en cada PR y en cada push a `main` y `Develop`.
-2. **Despliegue (0.8)** en el servidor propio ([ADR-0005](../adr/0005-despliegue.md)) y repositorio privado, que se queda en la cuenta personal de Sergio, sin organización del grupo ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md), enmienda 5). El despliegue desbloquea el backoffice en producción y el envío de preinscripciones.
-3. **En paralelo, mientras contesta el kraal:** mover a `src/content` el texto que aún está escrito a mano y terminar el SEO (0.6).
-4. **Pedir al kraal, en un solo mensaje,** todo lo de la lista «Pendiente del kraal», empezando por el buzón de las preinscripciones.
+1. **Despliegue (0.8)** en el servidor propio ([ADR-0005](../adr/0005-despliegue.md)) y repositorio privado, que se queda en la cuenta personal de Sergio, sin organización del grupo ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md), enmienda 5). El despliegue desbloquea el backoffice en producción y el envío de preinscripciones.
+2. **En paralelo, mientras contesta el kraal:** mover a `src/content` el texto que aún está escrito a mano y terminar el SEO (0.6).
+3. **Pedir al kraal, en un solo mensaje,** todo lo de la lista «Pendiente del kraal», empezando por el buzón de las preinscripciones.
 
 ## Sprint 0 — Fundaciones (una sola persona)
 
@@ -39,7 +38,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 | ✅ 0.4 | Modelos y servicios (`core/models`, `core/services`) | Hechos `Seccion`, `Evento`, `Documento`, `Noticia`, `Album` y las páginas, con sus servicios. Ramas, eventos, documentos, noticias, álbumes y los textos de nueve páginas salen de `src/content` |
 | ⏳ 0.5 | Componentes base en `shared/ui`: botón, tarjeta, encabezado de sección, imagen responsive | Con estado de foco visible y contraste ≥ 4,5:1. Existen `mapa-conexiones` y `texto-rico`; faltan los cuatro de la lista |
 | ⏳ 0.6 | SEO por página: `<title>`, meta description, `lang="es"` | Cada ruta con título único. Hechos los títulos (`routeMeta`) y el `lang="es"`; faltan `core/seo`, la meta description y Open Graph |
-| ⏳ 0.7 | CI: lint + build + tests + axe + Lighthouse (umbral de accesibilidad ≥ 95) | La PR falla si baja la accesibilidad. También avisa si un commit del CMS rompe el build. Hechos tests, build, axe y Lighthouse (`.github/workflows/ci.yml`); el aviso (una issue) solo funcionará cuando el workflow llegue a `main`. **Falta el lint** |
+| ✅ 0.7 | CI: lint + build + tests + axe + Lighthouse (umbral de accesibilidad ≥ 95) | La PR falla si baja la accesibilidad. También avisa si un commit del CMS rompe el build. Hechos lint (ESLint con las reglas de accesibilidad de las plantillas), tests, build, axe y Lighthouse (`.github/workflows/ci.yml`). El aviso (una issue) ya está en `main`, pero todavía no se ha visto saltar |
 | 0.8 | Despliegue en servidor propio con Docker Compose | La web se publica sola desde `main` y se cumplen las condiciones del [ADR-0005](../adr/0005-despliegue.md) antes de exponerla. Sin preview por PR |
 
 **Deuda consciente.** Varias páginas se adelantaron para poder ver la web funcionando. Los textos de la portada, Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales ya salen de `src/content/paginas` (DEV-03) y se editan desde el backoffice. **Siguen escritos en componentes** la cabecera y el pie, Ramas, Calendario, Documentos, Acceso, el 404, `mapa-conexiones` y los textos ligados al funcionamiento de cada página (ver `frontend/README.md`). Las páginas ya no llevan un aviso visible de borrador (el grupo lo quitó), y que el texto esté en `src/content` no lo hace definitivo.
