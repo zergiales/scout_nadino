@@ -12,8 +12,10 @@ backend:
   name: github
   repo: zergiales/scout_nadino
   branch: main
-  # Pendiente (ADR-0003): la URL del autenticador OAuth en Cloudflare.
-  # base_url: https://…workers.dev
+  # Pendiente (ADR-0004 y ADR-0005): el acceso lo dará auth-service en el mismo
+  # dominio que la web.
+  # base_url: https://<dominio-de-la-web>
+  # auth_endpoint: cms/auth
 
 # En local (localhost) no hace falta login: Sveltia ofrece «Trabajar con el
 # repositorio local» y escribe directamente en la carpeta del proyecto.

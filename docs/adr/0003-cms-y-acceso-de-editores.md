@@ -1,7 +1,7 @@
 # ADR-0003: CMS y acceso de quien edita la web
 
 **Estado:** Propuesto
-**Fecha:** 25/10/2026
+**Fecha:** 25/10/2026 · **Revisado:** 30/11/2026 ([enmienda 3](#enmienda-3-revisión-antes-de-aprobar-30112026)) y 01/12/2026 ([enmienda 4](#enmienda-4-servidor-propio-en-lugar-de-cloudflare-01122026)) y 25/12/2026 ([enmienda 5](#enmienda-5-el-repositorio-se-queda-en-la-cuenta-personal-25122026))
 **Deciden:** Sergio + kraal del grupo
 
 ## Contexto
@@ -14,18 +14,18 @@ Restricciones, las mismas de siempre:
 
 - **Coste 0 €** salvo el dominio.
 - **Nadie vigila el sistema** y el kraal rota cada pocos años. Lo que haya que mantener, no se mantendrá.
-- **El hosting es Cloudflare Pages** ([ADR-0002](0002-destino-de-las-preinscripciones.md)).
+- **El hosting es Cloudflare Pages.** → **Enmendada**: servidor propio ([enmienda 4](#enmienda-4-servidor-propio-en-lugar-de-cloudflare-01122026)).
 - **Quien edita no es técnico.** El editor tiene que ser un formulario, no Markdown ni Git.
 - **Todos los usuarios que se den de alta pueden editar y publicar.** No hay roles (decisión del grupo, 25/10/2026).
 
 ## Decisión
 
-**CMS basado en Git en `/backoffice`, con Sveltia CMS, login con GitHub y un pequeño autenticador OAuth en Cloudflare.**
+**CMS basado en Git en `/backoffice`, con Sveltia CMS, login con GitHub y un pequeño autenticador OAuth en Cloudflare.** → El login y el autenticador quedan sustituidos (enmiendas 3 y 4).
 
 1. Quien edita entra en `/backoffice` (desde el botón «Acceso» de la cabecera) e inicia sesión con **su cuenta de GitHub**.
 2. Rellena un formulario: «Nueva noticia», «Nuevo evento», «Subir documento».
 3. Al guardar, el CMS hace un commit del `.md` (y de las imágenes) en el repositorio.
-4. Cloudflare Pages lo despliega solo. En uno o dos minutos está publicado.
+4. Cloudflare Pages lo despliega solo. En uno o dos minutos está publicado. → **Enmendada** (enmienda 4).
 
 Las piezas:
 
@@ -78,7 +78,7 @@ Lo que sugiere la pantalla `/acceso` actual: cuentas nuestras, base de datos y u
 
 - **Más fácil:** publicar sin saber Git; dar y quitar acceso; deshacer errores; seguir con 0 € y sin servidor.
 - **Más difícil:** quien edite necesita una cuenta de GitHub, y alguien con permisos de administración en el repo tiene que darle acceso.
-- **Depende de** la tarea 0.4 (modelos y servicios) y de que el contenido viva de verdad en `src/content`: hoy casi todo el texto está escrito dentro de los componentes, y el CMS solo puede editar Markdown. También depende de la 0.8 (despliegue en Cloudflare Pages).
+- **Depende de** la tarea 0.4 (modelos y servicios) y de que el contenido viva de verdad en `src/content`: hoy casi todo el texto está escrito dentro de los componentes, y el CMS solo puede editar Markdown. También depende de la 0.8 (despliegue en Cloudflare Pages). → **Enmendada**: despliegue en servidor propio ([enmienda 4](#enmienda-4-servidor-propio-en-lugar-de-cloudflare-01122026)).
 - **Riesgo:** se publica una foto sin autorización. **Mitigación:** la norma está escrita en el propio formulario del CMS (texto de ayuda del campo de imagen) y en la guía de quien edita; si pasa, se revierte el commit. Que el repositorio de GitHub sea **privado** reduce la exposición del historial (la web sigue siendo pública).
 - **Riesgo:** se filtra el secreto de la OAuth App. **Mitigación:** vive como secreto en Cloudflare, nunca en el repo. Con él no se puede escribir en el repo: hace falta además la sesión de un colaborador.
 
@@ -107,13 +107,82 @@ Lo que **no** se hace: guardar un token de GitHub por usuario en la base de dato
 
 Consecuencias: los monitores ya no necesitan cuenta de GitHub, y las altas y bajas se hacen en nuestra base de datos. A cambio, todos los commits aparecen como hechos por la GitHub App; para saber quién publicó qué, `auth-service` tendría que registrarlo aparte. Y todo depende de que exista el backend, con su servidor que mantener.
 
+## Enmienda 3: revisión antes de aprobar (30/11/2026)
+
+### Relación con el ADR-0004
+
+Si se aprueba el [ADR-0004](0004-servicio-de-usuarios.md), **sustituye de este ADR el login con GitHub** (punto 1 de la decisión) y las altas como colaborador del repositorio. Lo demás sigue igual.
+
+**Decisión:** no montar el autenticador OAuth como paso intermedio. Hasta que exista el acceso con usuario propio, quien desarrolla entra con un [token personal de GitHub](https://sveltiacms.app/en/docs/backends/github) limitado a este repositorio (permisos *Contents* y *Pull requests*), que no necesita ningún servidor. **Motivo:** sería una pieza, una OAuth App y un secreto que se tirarían después, y no resuelve el problema del kraal, que es no tener cuenta de GitHub. Solo se monta si el kraal tiene que publicar antes de que haya otra vía.
+
+El login sin autenticador (PKCE) **sigue sin estar disponible**: la [documentación de Sveltia](https://sveltiacms.app/en/docs/backends/github) lo da por no implementado, a la espera de que GitHub lo permita en aplicaciones sin servidor.
+
+### Publicación: directa en `main`
+
+**Decisión:** se mantiene `publish_mode: simple` con `backend.branch: main`. **Motivo:** el grupo decidió que no hay revisión obligatoria, y una PR por noticia dejaría publicaciones esperando a alguien que no está de guardia. Sveltia [ya ofrece flujo editorial](https://sveltiacms.app/en/docs/workflows/editorial) si el grupo cambia de idea; no se ha comprobado desde qué versión.
+
+Consecuencias:
+
+- El código sigue su flujo (ramas desde `Develop`, PR hacia `Develop`); solo el contenido del CMS entra directo en `main`.
+- `main` se adelanta a `Develop`. Antes de integrar `Develop` en `main` hay que traer a `Develop`, con una PR, lo publicado desde el CMS.
+- El CI tiene que ejecutarse también en `main`: es lo único que avisa si un commit del CMS rompe el build.
+
+### Repositorio privado, en una organización del grupo
+
+→ **Enmendada**: no hay organización; el repositorio se queda en la cuenta personal de Sergio y se hace privado ahí ([enmienda 5](#enmienda-5-el-repositorio-se-queda-en-la-cuenta-personal-25122026)).
+
+Hoy el repositorio es **público** y está en una cuenta personal (comprobado el 30/11/2026).
+
+**Decisión:** pasa a una organización del grupo, con al menos dos propietarios y 2FA obligatorio, y se hace **privado**. **Motivo:** el historial guarda las fotos aunque se retiren de la web, y en un repositorio público cualquiera puede copiarlo. Con menores, pesa más esto que las protecciones de rama.
+
+El precio: en GitHub Free las [ramas protegidas solo existen en repositorios públicos](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+
+- Si el grupo puede acogerse a [GitHub para organizaciones sin ánimo de lucro](https://docs.github.com/en/nonprofit/quickstart) (plan Team gratuito, con documentación que lo acredite), se protege `main` contra el *force push* y el borrado, **sin exigir PR**, que bloquearía al CMS. **Sin comprobar** que el grupo cumpla los requisitos. → **Enmendada**: no aplica, porque no hay organización ([enmienda 5](#enmienda-5-el-repositorio-se-queda-en-la-cuenta-personal-25122026)).
+- Si no, se asume no tener protección: pocas personas con permiso de escritura y copias del historial en sus equipos.
+- Los minutos de GitHub Actions dejan de ser ilimitados: Free incluye [unos 2.000 al mes](https://docs.github.com/en/billing/concepts/product-billing/github-actions) en repositorios privados.
+- Hacerlo privado no borra las copias que ya se hayan hecho.
+
+Al mover el repositorio hay que actualizar `backend.repo` en `config.yml`. → **Enmendada**: no se mueve, y `backend.repo` no cambia ([enmienda 5](#enmienda-5-el-repositorio-se-queda-en-la-cuenta-personal-25122026)).
+
+### Versión de Sveltia
+
+El proyecto fija la 0.233.0. A 30/11/2026, npm marca como última la [5.1.0](https://registry.npmjs.org/@sveltia/cms/latest). No se actualiza sin probarlo y recalcular el hash de integridad. **Sin revisar** los cambios entre ambas.
+
+## Enmienda 4: servidor propio en lugar de Cloudflare (01/12/2026)
+
+Sergio ha decidido alojarlo todo en un servidor propio ([ADR-0005](0005-despliegue.md)). En este ADR:
+
+- Donde dice que Cloudflare Pages despliega, ahora GitHub Actions publica la imagen de la web desde `main` y el servidor la descarga. Publicar tardará varios minutos (sin medir).
+- **No habrá autenticador en Cloudflare** ni como Worker ni como Pages Function. El acceso del kraal lo da `auth-service` ([ADR-0004](0004-servicio-de-usuarios.md)), en `/cms/auth` del mismo dominio, y ya se está desarrollando.
+- El `base_url` de `config.yml` será el dominio de la web, con [`auth_endpoint: cms/auth`](https://sveltiacms.app/en/docs/backends).
+- El riesgo del secreto de la OAuth App desaparece; el secreto que importa es la clave privada de la GitHub App, que vive en el servidor.
+- Como el token puede escribir en todo el repositorio y `main` se despliega sola, el ADR-0005 limita qué se actualiza sin intervención.
+- Al retirar una foto hay que borrar también las versiones antiguas de la imagen de la web.
+- Si el repositorio pasa a privado, las imágenes siguen siendo públicas (ADR-0005).
+
+## Enmienda 5: el repositorio se queda en la cuenta personal (25/12/2026)
+
+Sergio decidió el 09/11/2026 que **no habrá organización del grupo en GitHub**: el repositorio sigue en su cuenta personal (`zergiales/scout_nadino`), porque es un proyecto suyo hecho para el grupo. En este ADR:
+
+- Se mantiene hacerlo **privado**, por el mismo motivo: el historial guarda las fotos aunque se retiren de la web.
+- No hay «al menos dos propietarios» ni 2FA impuesto por una organización. La cuenta de Sergio es la única propietaria y debe tener 2FA activado.
+- Sigue valiendo el precio de un repositorio privado en GitHub Free: sin ramas protegidas y con unos 2.000 minutos de Actions al mes. Queda descartado el plan para organizaciones sin ánimo de lucro.
+- El repositorio no se mueve: `backend.repo` de `config.yml` no cambia.
+- Quien edita desde el backoffice no necesita acceso al repositorio: publica con el token de la GitHub App que emite `auth-service` ([ADR-0004](0004-servicio-de-usuarios.md)).
+
+## Qué se aprueba
+
+CMS basado en Git en `/backoffice` con Sveltia, contenido en Markdown, publicación directa en `main` sin revisión, y repositorio privado en la cuenta personal de Sergio ([enmienda 5](#enmienda-5-el-repositorio-se-queda-en-la-cuenta-personal-25122026)). La forma de entrar la decide el ADR-0004. La aprobación del kraal está pendiente.
+
 ## Pendiente
 
 1. [x] Hecha la 0.4 y movido el contenido a `src/content` (noticias, eventos, documentos y ramas).
 2. [x] Noticias, que es lo que más se va a editar: tres últimas en la portada, con su texto desplegable (enmienda 1).
-3. [ ] Despliegue en Cloudflare Pages (0.8).
-4. [ ] Crear la cuenta u organización del grupo en GitHub, la OAuth App y el autenticador en Cloudflare.
+3. [ ] Despliegue en el servidor propio (0.8, ADR-0005).
+4. [ ] Hacer privado el repositorio, que se queda en la cuenta personal de Sergio (enmienda 5). La OAuth App y el autenticador no se montan (enmiendas 3 y 4).
 5. [x] `public/backoffice/` con Sveltia y `config.yml`: colecciones `noticias`, `eventos`, `documentos` y `secciones` (solo editar). Falta el `base_url` del autenticador.
 6. [x] `/acceso` es la puerta: formulario que manda al backoffice a través de `AccesoService` (enmienda 2).
-7. [ ] Comprobar antes de desplegarlo, porque cambia: si GitHub ya permite el login PKCE sin autenticador (Sveltia dejaría de necesitar el Worker) y el estado de Decap como plan B.
+7. [ ] Comprobar antes de desplegarlo, porque cambia: el estado de Decap como plan B. PKCE comprobado el 30/11/2026: sigue sin estar disponible (enmienda 3).
 8. [ ] Guía de una página para quien edita: cómo entrar, cómo publicar, qué fotos se pueden subir.
+9. [ ] Escribir cómo retirar una foto publicada por error: historial de Git y versiones antiguas de la imagen de la web.
+10. ~~Comprobar si el grupo puede acogerse al plan gratuito de GitHub para organizaciones sin ánimo de lucro.~~ Descartado: no hay organización (enmienda 5).

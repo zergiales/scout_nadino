@@ -40,7 +40,7 @@ En `vite.config.ts`:
 - **Layout completo** en `src/app/layout/`: `header.ts` (navegación y menú móvil) y `footer.ts`. El shell con el skip link está en `app.ts`.
 - **13 páginas** en `src/app/pages/`: portada, Conócenos, Ramas, Preinscripción, Contacto, Calendario, Jota-Joti 2026, Documentos, Acceso (puerta del backoffice), los cuatro legales y el 404.
 - **Tokens provisionales** en `src/styles.css`: elegidos solo para cumplir contraste. Los oficiales del grupo están pendientes del kraal (tarea 0.2).
-- Un componente en `shared/ui/`: `mapa-conexiones` (la ilustración del Jota-Joti).
+- Dos componentes en `shared/ui/`: `mapa-conexiones` (la ilustración del Jota-Joti) y `texto-rico` (negrita y enlaces dentro de los textos de `src/content/paginas`).
 - **`core/models`** (`Seccion`, `Evento`, `Documento`, `Noticia`, `Album` y las páginas, en `pagina.ts`) y **`core/services`** (`SeccionesService`, `EventosService`, `DocumentosService`, `NoticiasService`, `AlbumesService`, `PaginasService`). Leen `src/content/` a través de `core/services/contenido.ts`.
 - **`src/content/`** con `secciones/` (las cinco ramas), `eventos/` (Jota-Joti), `documentos/` (autorización genérica), `albumes/` (enlaces a las fotos en Google Drive), `noticias/` (si no hay ninguna, la sección no sale en la portada) y `paginas/` (los textos de la portada, Conócenos, Contacto, Preinscripción, Jota-Joti y los cuatro legales).
 
