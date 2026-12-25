@@ -1,11 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 
+import { ANYO_FUNDACION, HORARIO_REUNIONES } from '../grupo';
+import { SLUGS_LEGALES } from '../models/pagina';
 import { SLUGS_SECCION } from '../models/seccion';
+import { trocear } from '../texto-rico';
 import { AlbumesService } from './albumes.service';
 import { fecha, textoOpcional } from './contenido';
 import { DocumentosService } from './documentos.service';
 import { EventosService } from './eventos.service';
 import { NoticiasService, fotoDePortada } from './noticias.service';
+import { PaginasService } from './paginas.service';
 import { SeccionesService } from './secciones.service';
 
 /*
@@ -63,6 +67,142 @@ function conFicheros(carpeta: string, ficheros: Record<string, string>): void {
 
 const slugs = (lista: { slug: string }[]) => lista.map((elemento) => elemento.slug);
 
+/* Páginas fijas: su colección en el backoffice y lo que lee PaginasService. */
+
+interface Campo {
+  name: string;
+  widget: string;
+  fields?: Campo[];
+  field?: Campo;
+  options?: { value: string }[];
+  pattern?: [string, string];
+}
+
+interface PaginaDelBackoffice {
+  name: string;
+  file: string;
+  fields: Campo[];
+}
+
+/** Las páginas declaradas en la colección «paginas» de config.yml. */
+async function paginasDelBackoffice(): Promise<PaginaDelBackoffice[]> {
+  const frontMatter = (await import('front-matter')).default;
+  const [yaml] = Object.values(
+    import.meta.glob('/public/backoffice/config.yml', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>,
+  );
+  // front-matter ya trae un lector de YAML: así no hace falta otro.
+  const config = frontMatter<{
+    collections: { name: string; files?: PaginaDelBackoffice[] }[];
+  }>(`---\n${yaml}\n---\n`).attributes;
+  return config.collections.find((c) => c.name === 'paginas')!.files!;
+}
+
+/** Todas las páginas tal como las entrega el servicio, por slug. */
+function leerPaginas(): Record<string, unknown> {
+  const servicio = TestBed.inject(PaginasService);
+  return {
+    portada: servicio.portada(),
+    conocenos: servicio.conocenos(),
+    contacto: servicio.contacto(),
+    preinscripcion: servicio.preinscripcion(),
+    'joti-2026': servicio.joti2026(),
+    ...Object.fromEntries(SLUGS_LEGALES.map((slug) => [slug, servicio.legal(slug)()])),
+  };
+}
+
+/** Cada texto con su ruta («portada.joti.titulo»). Una lista vacía no da ninguno. */
+function textosDe(valor: unknown, ruta: string): [string, string][] {
+  if (typeof valor === 'string') return [[ruta, valor]];
+  return Object.entries(valor as object).flatMap(([clave, hijo]) =>
+    textosDe(hijo, `${ruta}.${clave}`),
+  );
+}
+
+/** Los textos que las páginas pintan con `[appTextoRico]`. */
+const CON_FORMATO =
+  /^(contacto\.intro|contacto\.necesidades\.casos\.\d+\.respuesta|preinscripcion\.intro|joti-2026\.apartados\.\d+\.parrafos\.\d+|(aviso-legal|privacidad|cookies|accesibilidad)\.texto)$/;
+
+/** Rutas de las páginas fijas de la web («/», «/contacto»…). */
+const RUTAS = Object.keys(import.meta.glob('/src/app/pages/**/*.page.ts'))
+  .filter((fichero) => !fichero.includes('['))
+  .map((fichero) =>
+    fichero
+      .replace(/^\/src\/app\/pages/, '')
+      .replace(/\.page\.ts$/, '')
+      .replace(/(?<=\/)index$/, '')
+      .replace(/(?<=.)\/$/, ''),
+  );
+
+/** Lo que se publica desde public/. Solo se usan los nombres. */
+const PUBLICOS = Object.keys(import.meta.glob('/public/**/*', { query: '?url' })).map((fichero) =>
+  fichero.replace(/^\/public/, ''),
+);
+
+/** Un destino con «%XX» mal escrito se deja como está: saldrá como que no existe. */
+function sinCodificar(ruta: string): string {
+  try {
+    return decodeURIComponent(ruta);
+  } catch {
+    return ruta;
+  }
+}
+
+/** Lo que se vería mal en un texto: formato a medias o enlaces que no llevan a nada. */
+function fallosDeFormato(texto: string, admiteFormato: boolean, publicos = PUBLICOS): string[] {
+  if (!admiteFormato) {
+    return /\*\*|\]\s*\(/.test(texto) ? [`aquí no se admite formato: ${texto}`] : [];
+  }
+  const fallos = trocear(texto)
+    .filter((trozo) => trozo.tipo === 'texto' && /\*\*|\]\s*\(/.test(trozo.texto))
+    .map((trozo) => `formato mal escrito: ${trozo.texto}`);
+  // Los destinos se sacan con trocear(), para entenderlos igual que la web.
+  for (const [marca, destino] of texto.matchAll(/\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g)) {
+    const [enlace] = trocear(`[x${marca}`);
+    if (enlace.tipo === 'interno' || enlace.tipo === 'directo') {
+      // «ficha%20salud.pdf» es el fichero «ficha salud.pdf».
+      const ruta = sinCodificar(destino.split(/[?#]/)[0].replace(/(?<=.)\/$/, ''));
+      if (!RUTAS.includes(ruta) && !publicos.includes(ruta)) {
+        fallos.push(`no existe: ${destino}`);
+      }
+    } else if (enlace.tipo !== 'externo') {
+      fallos.push(`se quedaría sin enlace: ${destino}`);
+    }
+  }
+  return fallos;
+}
+
+/** Datos inventados con la forma que declaran los campos de config.yml. */
+function datosDePrueba(campos: Campo[], ruta: string): Record<string, unknown> {
+  const valor = (campo: Campo, donde: string): unknown => {
+    if (campo.widget === 'object') return datosDePrueba(campo.fields!, donde);
+    if (campo.widget === 'list') {
+      return [
+        campo.fields ? datosDePrueba(campo.fields, donde) : valor(campo.field!, `${donde} (1)`),
+      ];
+    }
+    return campo.options ? campo.options[0].value : donde;
+  };
+  return Object.fromEntries(
+    campos.map((campo) => [campo.name, valor(campo, `${ruta} ${campo.name}`)]),
+  );
+}
+
+/** El .md no trae campos que el backoffice no conozca (al guardar se perderían). */
+function sinCamposDesconocidos(campos: Campo[], datos: object, ruta: string): void {
+  for (const [nombre, valor] of Object.entries(datos)) {
+    const campo = campos.find((c) => c.name === nombre);
+    expect(campo, `${ruta} → ${nombre}`).toBeDefined();
+    if (!campo?.fields) continue;
+    for (const grupo of campo.widget === 'list' ? (valor as object[]) : [valor as object]) {
+      sinCamposDesconocidos(campo.fields, grupo, `${ruta} → ${nombre}`);
+    }
+  }
+}
+
 describe('Servicios de contenido, con datos fijos', () => {
   beforeEach(() => {
     contenido.ficheros = {};
@@ -74,6 +214,98 @@ describe('Servicios de contenido, con datos fijos', () => {
     expect(TestBed.inject(DocumentosService).todos()).toEqual([]);
     expect(TestBed.inject(NoticiasService).todas()).toEqual([]);
     expect(TestBed.inject(AlbumesService).todos()).toEqual([]);
+  });
+
+  it('PaginasService: sin ficheros, las páginas salen en blanco y sin fallar', () => {
+    const textos = textosDe(leerPaginas(), 'paginas');
+
+    expect(textos.filter(([, texto]) => texto !== '')).toEqual([]);
+  });
+
+  it('PaginasService: sustituye las marcas de los datos del grupo y solo esas', () => {
+    conFicheros('paginas', {
+      portada: md(["intro: 'Desde {anyoFundacion}, {horario}. {otra} {constructor}'"]),
+    });
+
+    expect(TestBed.inject(PaginasService).portada().intro).toBe(
+      `Desde ${ANYO_FUNDACION}, ${HORARIO_REUNIONES}. {otra} {constructor}`,
+    );
+  });
+
+  it('PaginasService: admite listas vacías y descarta lo que no entiende', () => {
+    conFicheros('paginas', {
+      portada: md([
+        'inscripciones: { puntos: [] }',
+        'joti: { modalidades: [{}, { icono: otro, titulo: Uno }] }',
+      ]),
+      conocenos: md(['metodo: texto suelto']),
+    });
+    const servicio = TestBed.inject(PaginasService);
+
+    expect(servicio.portada().inscripciones.puntos).toEqual([]);
+    expect(servicio.portada().joti.modalidades).toEqual([
+      { icono: '', titulo: 'Uno', texto: '', url: '' },
+    ]);
+    expect(servicio.conocenos().metodo.ideas).toEqual([]);
+  });
+
+  it('Backoffice: PaginasService lee todos los campos de config.yml, y ninguno más', async () => {
+    const paginas = await paginasDelBackoffice();
+    const datos = Object.fromEntries(
+      paginas.map(({ name, fields }) => [name, datosDePrueba(fields, name)]),
+    );
+    // El JSON también es YAML.
+    conFicheros(
+      'paginas',
+      Object.fromEntries(
+        Object.entries(datos).map(([slug, campos]) => [slug, md([JSON.stringify(campos)])]),
+      ),
+    );
+
+    expect(leerPaginas()).toEqual(datos);
+  });
+
+  it('Backoffice: las direcciones web piden https y algo detrás, sin espacios', async () => {
+    const patrones: string[] = [];
+    const buscar = (campos: Campo[]) =>
+      campos.forEach((campo) => {
+        if (campo.name === 'url') patrones.push(campo.pattern![0]);
+        buscar(campo.fields ?? []);
+      });
+    for (const { fields } of await paginasDelBackoffice()) buscar(fields);
+
+    expect(patrones.length).toBeGreaterThan(0);
+    for (const patron of patrones) {
+      const admite = (url: string) => new RegExp(patron).test(url);
+      expect(admite('https://example.org/a?b=1#c')).toBe(true);
+      for (const mala of ['https://', 'https:///a', 'https://example.org/a b', 'http://a.org']) {
+        expect(admite(mala), mala).toBe(false);
+      }
+    }
+  });
+
+  it('fallosDeFormato(): señala los enlaces rotos y los que se quedarían en texto', () => {
+    // Ficheros inventados: los de public/ se pueden borrar desde el backoffice.
+    const publicos = ['/documentos/ejemplo.pdf', '/documentos/ficha (1).pdf'];
+    const bien =
+      '**A** [b](/contacto) [c](/ramas#lobatos) [d](/documentos/ejemplo.pdf) ' +
+      '[e](https://example.org) [f](mailto:a@example.org) [g](/) [h](/documentos/ficha%20(1).pdf)';
+    expect(fallosDeFormato(bien, true, publicos)).toEqual([]);
+
+    for (const mal of [
+      '[a](/no-existe)',
+      '[a](/documentos/no-existe.pdf)',
+      '[a](contacto)',
+      '[a](#lobatos)',
+      '[a](http://example.org)',
+      '[a] (/contacto)',
+      '[a](/con espacio.pdf)',
+      '[a](/documentos/mal%.pdf)',
+      '**sin cerrar',
+    ]) {
+      expect(fallosDeFormato(mal, true, publicos), mal).not.toEqual([]);
+    }
+    expect(fallosDeFormato('[a](/contacto)', false)).not.toEqual([]);
   });
 
   it('SeccionesService: ordena por «orden», pone el token de color e ignora ramas desconocidas', () => {
@@ -275,6 +507,41 @@ describe('Contenido real de src/content', () => {
       })
       .map(({ slug }) => slug);
     expect(sinDescripcion).toEqual([]);
+  });
+
+  it('Páginas: están las que declara el backoffice, sin campos que él no conozca', async () => {
+    const frontMatter = (await import('front-matter')).default;
+    const paginas = await paginasDelBackoffice();
+
+    expect(paginas.map((p) => p.file).sort()).toEqual(
+      deCarpeta('paginas')
+        .map(({ slug }) => `frontend/src/content/paginas/${slug}.md`)
+        .sort(),
+    );
+    for (const { slug, bruto } of deCarpeta('paginas')) {
+      const { fields } = paginas.find((p) => p.name === slug)!;
+      sinCamposDesconocidos(fields, frontMatter<object>(bruto).attributes, slug);
+    }
+  });
+
+  it('Páginas: ningún texto queda vacío ni con una marca sin sustituir', () => {
+    const textos = textosDe(leerPaginas(), 'paginas');
+
+    expect(textos.filter(([, texto]) => texto === '' || /\{\w+\}/.test(texto))).toEqual([]);
+  });
+
+  it('Páginas: los enlaces llevan a algún sitio y el formato está bien escrito', () => {
+    const fallos = Object.entries(leerPaginas())
+      .flatMap(([slug, pagina]) => textosDe(pagina, slug))
+      .flatMap(([ruta, texto]) =>
+        ruta.endsWith('.url')
+          ? /^https:\/\/[^/\s]\S*$/.test(texto)
+            ? []
+            : [`${ruta}: ${texto}`]
+          : fallosDeFormato(texto, CON_FORMATO.test(ruta)).map((fallo) => `${ruta}: ${fallo}`),
+      );
+
+    expect(fallos).toEqual([]);
   });
 
   it('Álbumes: cada uno tiene título y un enlace https', () => {
