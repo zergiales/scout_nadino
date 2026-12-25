@@ -23,7 +23,7 @@ Lanzamiento MVP (A + B + D)  →  Bloque C  →  Fase 2: CMS (Sveltia, ADR-0003)
 En este orden. Los dos primeros no dependen de nadie más que de quien programa.
 
 1. **Terminar el CI (0.7).** Falta el lint. Tests, build, axe y Lighthouse ya se ejecutan en cada PR y en cada push a `main` y `Develop`.
-2. **Organización del grupo en GitHub** (al menos dos propietarios, 2FA obligatorio, repositorio privado) y **despliegue (0.8)** en el servidor propio ([ADR-0005](../adr/0005-despliegue.md)). Hoy el repositorio está en una cuenta personal. El despliegue desbloquea el backoffice en producción y el envío de preinscripciones.
+2. **Despliegue (0.8)** en el servidor propio ([ADR-0005](../adr/0005-despliegue.md)) y repositorio privado, que se queda en la cuenta personal de Sergio, sin organización del grupo ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md), enmienda 5). El despliegue desbloquea el backoffice en producción y el envío de preinscripciones.
 3. **En paralelo, mientras contesta el kraal:** mover a `src/content` el texto escrito a mano y terminar el SEO (0.6).
 4. **Pedir al kraal, en un solo mensaje,** todo lo de la lista «Pendiente del kraal», empezando por el buzón de las preinscripciones.
 
@@ -68,7 +68,7 @@ Estado: **✅** hecho · **⏳** empezado, falta algo · sin marca, sin empezar.
 ### Fase 2 — CMS ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md))
 - [x] Backoffice con Sveltia en `public/backoffice/`, funcionando en local sin login
 - [x] `/acceso` como puerta hacia el backoffice
-- [ ] Organización del grupo en GitHub, GitHub App y acceso a través de `auth-service` ([ADR-0004](../adr/0004-servicio-de-usuarios.md))
+- [ ] GitHub App y acceso a través de `auth-service` ([ADR-0004](../adr/0004-servicio-de-usuarios.md))
 - [x] El CMS publica directamente en `main`, exento del flujo de PR ([ADR-0003](../adr/0003-cms-y-acceso-de-editores.md), enmienda 3; pendiente de aprobar por el kraal)
 - [ ] **Procedimiento para retirar una foto publicada por error**: revertir el commit no basta, porque la foto sigue en el historial de Git y en las versiones antiguas de la imagen de la web
 - [ ] Guía de una página para quien edita
